@@ -171,7 +171,7 @@ const BASELINE = {
   ]
 };
 
-const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const inr = n => { const v = Number(String(n ?? 0).replace(/[^\d.-]/g, "")); return "₹" + (isFinite(v) ? v : 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
 const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
 
 function computeLiveFdGain() {
@@ -393,37 +393,61 @@ function render() {
   }
 
   else if (TAB === "ledger") {
-    const earnRows = (DATA.earningsWithRows || []).filter(x => matchOwner(x.cols[2]));
+    const earnAll = (DATA.earningsWithRows || []).slice().sort((a,b) => String(b.cols[0]).localeCompare(String(a.cols[0])));
+    const earnRows = earnAll.filter(x => matchOwner(x.cols[2]));
     const expRows = (DATA.recentExpenses || []).filter(x => matchOwner(x.cols[1]));
+    const expCats = (DATA.expensesSummary || []).filter(r => r[0] && Number(r[5]) > 0 && !/total|grand|section/i.test(String(r[0] + " " + r[1])));
     const subChips = `<div class="chips">
       ${["monthly","income","expenses"].map(v => `<button class="chip ${LEDGER_VIEW===v?'active':''}" onclick="LEDGER_VIEW='${v}';render()">${v==='monthly'?'Monthly Dashboard':(v==='income'?'Income Ledger':'Expense Ledger')}</button>`).join("")}
     </div>`;
 
     let bodyHtml = "";
     if (LEDGER_VIEW === "monthly") {
-      const mRows = DATA.monthlyBreakdown || [];
+      const mMap = {};
+      earnAll.forEach(x => {
+        const dt = String(x.cols[0] || "").slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(dt)) return;
+        if (!mMap[dt]) mMap[dt] = { m: dt, raj: 0, ruc: 0, exp: 0 };
+        const amt = Number(x.cols[4]) || 0;
+        if (/rajeev/i.test(String(x.cols[2]))) mMap[dt].raj += amt; else mMap[dt].ruc += amt;
+      });
+      (DATA.recentExpenses || []).forEach(x => {
+        const dt = String(x.cols[0] || "").slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(dt)) return;
+        if (!mMap[dt]) mMap[dt] = { m: dt, raj: 0, ruc: 0, exp: 0 };
+        mMap[dt].exp += Number(x.cols[4]) || 0;
+      });
+      const mList = Object.values(mMap).sort((a,b) => b.m.localeCompare(a.m));
+      const mName = ym => { const [y,m] = ym.split("-"); return new Date(Number(y), Number(m)-1, 1).toLocaleString("en-IN", { month:"short", year:"numeric" }); };
       bodyHtml = `
         <div class="card">
           <div class="card-hdr"><h3>FY 26-27 Monthly Dashboard</h3><button class="mini-btn" onclick="openQuickAdd()">+ Add</button></div>
-          ${mRows.length ? mRows.map(r => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[0])}</div><div class="tx-sub">Rajeev ${inr(r[1])} • Ruchi ${inr(r[2])}</div></div><div class="tx-right"><div class="tx-amt pos">+${inr(r[3]||((Number(r[1])||0)+(Number(r[2])||0)))}</div><div class="tx-sub">Exp ${inr(r[4]||0)}</div></div></div>`).join("") : `<div class="tx-sub">Yearly Totals — Rajeev Income: ${inr(k.rajeevIncome)} • Ruchi Income: ${inr(k.ruchiIncome)} • True Expenses: ${inr(k.totalExpenses)}</div>`}
+          ${mList.map(m => `<div class="tx-row clickable" onclick="openMonthDetail('${m.m}')">
+            <div class="tx-left"><div class="tx-title">${mName(m.m)}</div><div class="tx-sub">Rajeev ${inr(m.raj)} • Ruchi ${inr(m.ruc)}</div></div>
+            <div class="tx-right"><div class="tx-amt pos">+${inr(m.raj + m.ruc)}</div><div class="tx-sub">${m.exp>0 ? 'Exp '+inr(m.exp) : 'Tap for details ›'}</div></div>
+          </div>`).join("")}
         </div>`;
     } else if (LEDGER_VIEW === "income") {
       bodyHtml = `
         <div class="card">
           <div class="card-hdr"><h3>Income Ledger (${earnRows.length})</h3><button class="mini-btn" onclick="openQuickAdd('Income')">+ Income</button></div>
-          ${earnRows.slice(0,30).map(x => {
+          ${earnRows.map(x => {
             const r = x.cols;
             return `<div class="tx-row clickable" onclick='openEditEarning(${x.rowNumber}, ${JSON.stringify(r).replace(/'/g,"&#39;")})'>
-              <div class="tx-left"><div class="tx-title">${esc(r[3])} (${esc(r[2])})</div><div class="tx-sub">${String(r[0]).slice(0,10)} • ${esc(r[5])} • Tap to edit ›</div></div>
-              <div class="tx-right"><div class="tx-amt pos">+${inr(r[4])}</div></div>
+              <div class="tx-left"><div class="tx-title">${esc(r[3])} (${esc(r[2])})</div><div class="tx-sub">${String(r[0]).slice(0,10)} • ${esc(r[5])} • ${esc(r[7]||"")}</div></div>
+              <div class="tx-right"><div class="tx-amt pos">+${inr(r[4])}</div><div class="tx-sub">Edit ›</div></div>
             </div>`;
           }).join("")}
         </div>`;
     } else {
       bodyHtml = `
         <div class="card">
-          <div class="card-hdr"><h3>Expense Ledger (${expRows.length})</h3><button class="mini-btn" onclick="openQuickAdd('Expense')">+ Expense</button></div>
-          ${expRows.slice(0,30).map(x => {
+          <div class="card-hdr"><h3>Expense Categories (FY 26-27)</h3><button class="mini-btn" onclick="openQuickAdd('Expense')">+ Expense</button></div>
+          ${expCats.map(r => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[1]||r[0])}</div><div class="tx-sub">${esc(r[0])}</div></div><div class="tx-right"><div class="tx-amt neg">${inr(r[5])}</div></div></div>`).join("")}
+        </div>
+        <div class="card">
+          <div class="card-hdr"><h3>Latest Date-Wise Expenses (${expRows.length})</h3><span class="badge">Live</span></div>
+          ${expRows.length === 0 ? `<div class="tx-sub">Update Code.gs on script.google.com to load all 120 latest date-wise bank/UPI expense rows here.</div>` : expRows.map(x => {
             const r = x.cols;
             return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[3]||r[2])} (${esc(r[1])})</div><div class="tx-sub">${String(r[0]).slice(0,10)} • ${esc(r[2])} • ${esc(r[5])}</div></div><div class="tx-right"><div class="tx-amt neg">-${inr(r[4])}</div></div></div>`;
           }).join("")}
@@ -432,8 +456,8 @@ function render() {
 
     el.innerHTML = ownerChips() + subChips + `
       <div class="kpi-grid">
-        <div class="kpi" onclick="openIncomeBreakdown()"><div class="lbl">FY 26-27 Income ›</div><div class="val pos">${inr(k.totalIncome)}</div></div>
-        <div class="kpi" onclick="openExpenseBreakdown()"><div class="lbl">FY 26-27 Expenses ›</div><div class="val neg">${inr(k.totalExpenses)}</div></div>
+        <div class="kpi" onclick="openIncomeBreakdown()"><div class="lbl">FY 26-27 Income ›</div><div class="val pos">${inr(k.totalIncome)}</div><div class="sub">Rajeev ${inr(k.rajeevIncome)} • Ruchi ${inr(k.ruchiIncome)}</div></div>
+        <div class="kpi" onclick="openExpenseBreakdown()"><div class="lbl">FY 26-27 Expenses ›</div><div class="val neg">${inr(k.totalExpenses)}</div><div class="sub">True Expenses</div></div>
       </div>` + bodyHtml;
   }
 
@@ -477,6 +501,17 @@ function render() {
 
 function openModal(html) { document.getElementById("modalBody").innerHTML = html; document.getElementById("modalBg").classList.add("open"); }
 function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+
+function openMonthDetail(ym) {
+  const inc = (DATA.earningsWithRows || []).filter(x => String(x.cols[0]).startsWith(ym));
+  const exp = (DATA.recentExpenses || []).filter(x => String(x.cols[0]).startsWith(ym));
+  openModal(`
+    <h3>${ym} — Income (${inc.length}) & Expenses (${exp.length})</h3>
+    ${inc.map(x => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(x.cols[3])} (${esc(x.cols[2])})</div><div class="tx-sub">${String(x.cols[0]).slice(0,10)} • ${esc(x.cols[5])}</div></div><div class="tx-right"><div class="tx-amt pos">+${inr(x.cols[4])}</div></div></div>`).join("")}
+    ${exp.map(x => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(x.cols[3]||x.cols[2])} (${esc(x.cols[1])})</div><div class="tx-sub">${String(x.cols[0]).slice(0,10)} • ${esc(x.cols[5])}</div></div><div class="tx-right"><div class="tx-amt neg">-${inr(x.cols[4])}</div></div></div>`).join("")}
+    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+  `);
+}
 
 function openIncomeBreakdown() {
   const k = DATA.kpis;

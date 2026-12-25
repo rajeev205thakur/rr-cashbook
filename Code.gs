@@ -44,11 +44,27 @@ function doGet(e) {
     }
 
     let recentExpenses = [];
-    if (expMaster) {
-      const emLast = Math.max(2, expMaster.getLastRow());
-      recentExpenses = expMaster.getRange(Math.max(2, emLast - 59), 1, Math.min(60, emLast - 1), 8).getValues()
-        .map((r, i) => ({ rowNumber: Math.max(2, emLast - 59) + i, cols: r })).filter(x => x.cols[0]).reverse();
-    }
+    ["Backend: Rajeev SBI (FY 26-27)", "Backend: Ruchi HDFC (FY 26-27)", "Backend: Rajeev STANC (Apr-Sep 26)"].forEach(sName => {
+      const sh = ss.getSheetByName(sName);
+      if (!sh) return;
+      const last = sh.getLastRow();
+      if (last < 3) return;
+      const vals = sh.getRange(3, 1, last - 2, 12).getValues();
+      vals.forEach((r, idx) => {
+        const flow = String(r[6] || "");
+        const deb = Number(String(r[11] || 0).replace(/[^\d.-]/g, "")) || 0;
+        if (r[0] && deb > 0 && /expense|emi|rent|medical|shopping|food|travel|fuel|insurance|bill/i.test(flow + " " + String(r[7] || ""))) {
+          const dtStr = (r[0] instanceof Date) ? Utilities.formatDate(r[0], "Asia/Kolkata", "yyyy-MM-dd") : String(r[0]).slice(0, 10);
+          recentExpenses.push({
+            sheetName: sName,
+            rowNumber: 3 + idx,
+            cols: [dtStr, String(r[2] || ""), String(r[7] || r[6] || "Expense"), String(r[8] || r[9] || "Expense"), deb, String(r[3] || ""), String(r[9] || ""), String(r[6] || "")]
+          });
+        }
+      });
+    });
+    recentExpenses.sort((a, b) => String(b.cols[0]).localeCompare(String(a.cols[0])));
+    recentExpenses = recentExpenses.slice(0, 120);
 
     let monthlyRows = [];
     if (monSheet) {
@@ -365,8 +381,10 @@ function doPost(e) {
   }
 
   if (action === "addExpense") {
-    const sh = ss.getSheetByName("Backend: Master Expenses (FY 26-27)");
-    if (sh) sh.appendRow([body.date, body.person, body.category || "Personal Expense", body.merchant || "Expense", Number(body.amount), body.bank || "Bank / UPI", body.remarks || "App Entry", "Confirmed"]);
+    const isRuchi = /ruchi/i.test(String(body.person || ""));
+    const sh = ss.getSheetByName(isRuchi ? "Backend: Ruchi HDFC (FY 26-27)" : "Backend: Rajeev SBI (FY 26-27)");
+    const dt = String(body.date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"));
+    if (sh) sh.appendRow([dt, dt.slice(0, 7), body.person || "Rajeev", isRuchi ? "HDFC Bank" : "SBI", isRuchi ? "50100310323546" : "41996631743", "Debit", "Personal Expense", body.category || "Personal Expense", body.merchant || "Expense", body.remarks || body.merchant || "App Entry", 0, Number(body.amount) || 0, ""]);
     return jsonOut({ ok: true });
   }
 
@@ -471,8 +489,9 @@ function handleConfirmAndApply(ss, body) {
   if (targetType === "Income") {
     ss.getSheetByName("Earnings (FY 26-27)").appendRow([dt, dt.slice(0, 7), person, body.counterparty || "Confirmed Income", amt, body.accountLabel || "Bank", body.category || "Business / Profession (44ADA)", remarks, "App Confirmed"]);
   } else if (targetType === "Expense" || targetType === "CC Spend") {
-    const expM = ss.getSheetByName("Backend: Master Expenses (FY 26-27)");
-    if (expM) expM.appendRow([dt, person, body.category || "Personal Expense", body.counterparty || remarks, amt, body.accountLabel || "Bank / CC", remarks, "Confirmed"]);
+    const isRuchi = /ruchi/i.test(person);
+    const expM = ss.getSheetByName(isRuchi ? "Backend: Ruchi HDFC (FY 26-27)" : "Backend: Rajeev SBI (FY 26-27)");
+    if (expM) expM.appendRow([dt, dt.slice(0, 7), person, body.accountLabel || (isRuchi ? "HDFC Bank" : "SBI"), "", "Debit", "Personal Expense", body.category || "Personal Expense", body.counterparty || remarks, remarks, 0, amt, ""]);
   } else if (targetType === "Len-Den Received" || targetType === "Len-Den Given") {
     const ld = ss.getSheetByName("Personal Len-Den");
     const isRec = targetType === "Len-Den Received";
