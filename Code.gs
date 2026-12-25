@@ -390,13 +390,55 @@ function doPost(e) {
   return jsonOut({ ok: false, error: "Unknown action" });
 }
 
+function smartDetectMeta(text, person, source) {
+  const t = String(text || "");
+  const isCredit = /credited|received|deposited|refund|cashback|you got paid/i.test(t) && !/debited|spent|paid to|sent\b/i.test(t);
+
+  // Detect Category
+  let category = isCredit ? "Business / Freelance (44ADA)" : "Personal Expense";
+  if (/petrol|diesel|fuel|hpcl|bpcl|iocl|indian oil|bharat petroleum|shell|nayara|pump/i.test(t)) category = "Fuel & Vehicle";
+  else if (/swiggy|zomato|blinkit|zepto|instamart|bigbasket|dmart|grocer|supermarket|kirana|restaurant|cafe|hotel|tea|coffee|bakery|pizza|dominos|kfc/i.test(t)) category = "Groceries & Dining";
+  else if (/uber|ola|rapido|irctc|rail|indigo|air india|flight|metro|bus|fastag|toll|parking/i.test(t)) category = "Travel";
+  else if (/apollo|pharma|medplus|1mg|netmeds|hospital|clinic|doctor|diagnostic|lab|medical|chemist/i.test(t)) category = "Medical";
+  else if (/jio|airtel|vi\b|vodafone|bsnl|electricity|mpcz|bescom|tata power|gas|indane|bharatgas|broadband|wifi|fiber|recharge|dth/i.test(t)) category = "Rent & Bills";
+  else if (/amazon|flipkart|myntra|ajio|meesho|nykaa|croma|reliance digital|decathlon/i.test(t)) category = "Shopping";
+  else if (/lic\b|life insurance|policybazaar|acko|ergo|star health/i.test(t)) category = "Insurance / LIC";
+  else if (/ppf|suryoday.*fd|fixed deposit/i.test(t)) category = "PPF / FD Transfer";
+
+  // Detect Card or Bank Account hint
+  let accountHint = source || "UPI / Bank";
+  if (/8602|suryoday.*(rupay|cc|card|credit)/i.test(t)) accountHint = "Suryoday RuPay CC (8602)";
+  else if (/9464|axis.*(card|cc|credit)/i.test(t)) accountHint = "Axis Bank CC (9464)";
+  else if (/5145|7042|hdfc.*(card|cc|credit)/i.test(t)) accountHint = "HDFC Bank CC (5145)";
+  else if (/2104/.test(t)) accountHint = "ICICI Bank CC (2104)";
+  else if (/9002/.test(t)) accountHint = "ICICI Bank CC (9002)";
+  else if (/idfc.*(card|cc|credit)/i.test(t)) accountHint = "IDFC First CC";
+  else if (/1743|41996631743/.test(t) || (/sbi/i.test(t) && /rajeev/i.test(person))) accountHint = "SBI (1743)";
+  else if (/8561|32764248561/.test(t) || (/sbi/i.test(t) && /ruchi/i.test(person))) accountHint = "SBI (8561)";
+  else if (/3546|50100310323546|hdfc/i.test(t)) accountHint = "HDFC Bank (3546)";
+  else if (/8358|ippb/i.test(t)) accountHint = "IPPB (8358)";
+  else if (/amazon pay/i.test(t)) accountHint = "Amazon Pay Wallet";
+
+  // Detect Target Action
+  let targetType = isCredit ? "Income" : "Expense";
+  if (/cred\b.*(bill|card)|cc bill|credit card bill/i.test(t)) targetType = "CC Bill Pay";
+  else if (!isCredit && /CC \(/.test(accountHint)) targetType = "CC Spend";
+  else if (/ppf|fixed deposit/i.test(t)) targetType = "PPF / FD Transfer";
+  else if (/prachi|nihal|sakshi|harish|saurabh|vikash|ghantu/i.test(t)) targetType = isCredit ? "Len-Den Received" : "Len-Den Given";
+
+  // Extract clean merchant/counterparty if present
+  const mMatch = t.match(/(?:paid to|to|at|from)\s+([A-Za-z0-9 &._-]{3,32})/i);
+  const merchant = mMatch ? mMatch[1].trim() : category;
+
+  return { isCredit, typeLabel: isCredit ? "Credit (In)" : "Debit (Out)", category, accountHint, targetType, merchant };
+}
+
 function ingestToPendingOnly(ss, person, source, text) {
   const amtMatch = text.match(/(?:INR|Rs\.?|₹)\s*([\d,]+(?:\.\d{1,2})?)/i);
   const amt = amtMatch ? Number(amtMatch[1].replace(/,/g, "")) : 0;
   if (!amt) return jsonOut({ ok: true, skipped: "No amount" });
 
-  const isCredit = /credited|received|deposited|refund|you got paid/i.test(text) && !/debited|spent|paid to/i.test(text);
-  const typeLabel = isCredit ? "Credit (In)" : "Debit (Out)";
+  const meta = smartDetectMeta(text, person, source);
   const today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
 
   const sh = ss.getSheetByName("Needs Confirmation");
@@ -407,8 +449,8 @@ function ingestToPendingOnly(ss, person, source, text) {
       return jsonOut({ ok: true, skipped: "Duplicate" });
     }
   }
-  sh.appendRow([today, person, source, typeLabel, amt, "Pending Review (" + source + ")", text.slice(0, 140), "Confirm in Evening Review", "Pending"]);
-  return jsonOut({ ok: true, pending: true, captured: amt, type: typeLabel });
+  sh.appendRow([today, person, meta.accountHint, meta.typeLabel, amt, meta.category + " [" + meta.targetType + "]", text.slice(0, 160), meta.merchant, "Pending"]);
+  return jsonOut({ ok: true, pending: true, captured: amt, type: meta.typeLabel, detected: meta });
 }
 
 function handleConfirmAndApply(ss, body) {

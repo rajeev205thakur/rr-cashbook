@@ -373,14 +373,19 @@ function render() {
         <div class="card-hdr"><h3>Pending Verification (${items.length})</h3><span class="badge">Daily 7:45 PM</span></div>
         ${items.length === 0 ? `<div class="tx-sub">All caught up! Old items archived for ITR. Any new SMS / CRED / UPI alert from today will appear here for your 7:45 PM confirmation.</div>` : items.map(x => {
           const c = x.cols;
+          const g = smartGuess(c);
           return `<div class="tx-row">
             <div class="tx-left">
-              <div class="tx-title">${esc(c[1])} • ${esc(c[2])} (${esc(c[3])})</div>
-              <div class="tx-sub">${String(c[0]).slice(0,10)} • ${esc(c[6])}</div>
+              <div class="tx-title">${esc(c[1])} • ${esc(g.acctLabel || c[2])} (${esc(c[3])})</div>
+              <div class="tx-sub">${String(c[0]).slice(0,10)} • <span class="gold">${esc(g.category)}</span> • ${esc(g.actionLabel)}</div>
+              <div class="tx-sub">${esc(c[6])}</div>
             </div>
             <div class="tx-right">
               <div class="tx-amt ${/credit/i.test(c[3])?'pos':'neg'}">${inr(c[4])}</div>
-              <button class="mini-btn" onclick='openConfirmModal(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>Confirm</button>
+              <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px">
+                <button class="mini-btn" style="background:rgba(16,185,129,0.18);color:#6EE7B7" onclick='quickSmartConfirm(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>✓ Confirm</button>
+                <button class="mini-btn" onclick='openConfirmModal(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>Edit</button>
+              </div>
             </div>
           </div>`;
         }).join("")}
@@ -671,19 +676,87 @@ function deleteSheetRow(sheetName, rowNumber, kind) {
   postApi({ action: "deleteRow", sheetName, rowNumber, kind });
 }
 
+function smartGuess(c) {
+  const txt = (String(c[2]||"") + " " + String(c[5]||"") + " " + String(c[6]||"")).trim();
+  const person = String(c[1] || "Rajeev");
+  const isCred = /credit\s*\(in\)|credited|received|deposited|refund|cashback/i.test(String(c[3]||"") + " " + txt) && !/debited|spent|paid to/i.test(txt);
+
+  let category = isCred ? "Business / Freelance (44ADA)" : "Personal Expense";
+  if (/petrol|diesel|fuel|hpcl|bpcl|iocl|indian oil|bharat petroleum|shell|nayara|pump/i.test(txt)) category = "Fuel & Vehicle";
+  else if (/swiggy|zomato|blinkit|zepto|instamart|bigbasket|dmart|grocer|supermarket|kirana|restaurant|cafe|hotel|tea|coffee|bakery|pizza|dominos|kfc/i.test(txt)) category = "Groceries & Dining";
+  else if (/uber|ola|rapido|irctc|rail|indigo|air india|flight|metro|bus|fastag|toll|parking/i.test(txt)) category = "Travel";
+  else if (/apollo|pharma|medplus|1mg|netmeds|hospital|clinic|doctor|diagnostic|lab|medical|chemist/i.test(txt)) category = "Medical";
+  else if (/jio|airtel|vi\b|vodafone|bsnl|electricity|mpcz|bescom|tata power|gas|indane|bharatgas|broadband|wifi|fiber|recharge|dth/i.test(txt)) category = "Rent & Bills";
+  else if (/amazon|flipkart|myntra|ajio|meesho|nykaa|croma|reliance digital|decathlon/i.test(txt)) category = "Shopping";
+  else if (/lic\b|life insurance|policybazaar|acko|ergo|star health/i.test(txt)) category = "Insurance / LIC";
+  else if (/ppf|fixed deposit/i.test(txt)) category = "PPF / FD Transfer";
+
+  let ccRow = "", bankRow = "", acctLabel = String(c[2] || "");
+  const findCC = re => (DATA.creditCards || []).find(x => re.test(x.cols[0] + " " + x.cols[1] + " " + x.cols[2]));
+  const findBank = re => (DATA.bankAccounts || []).find(x => re.test(x.cols[0] + " " + x.cols[1]));
+
+  let matchedCC = null, matchedBank = null;
+  if (/8602|suryoday.*(rupay|cc|card|credit)/i.test(txt)) matchedCC = findCC(/8602/);
+  else if (/9464|axis.*(card|cc|credit)/i.test(txt)) matchedCC = findCC(/9464/);
+  else if (/5145|7042|hdfc.*(card|cc|credit)/i.test(txt)) matchedCC = findCC(/5145/);
+  else if (/2104/.test(txt)) matchedCC = findCC(/2104/);
+  else if (/9002/.test(txt)) matchedCC = findCC(/9002/);
+  else if (/idfc.*(card|cc|credit)/i.test(txt)) matchedCC = findCC(/idfc/i);
+  else if (/1743|41996631743/.test(txt) || (/sbi/i.test(txt) && /rajeev/i.test(person))) matchedBank = findBank(/41996631743/);
+  else if (/8561|32764248561/.test(txt) || (/sbi/i.test(txt) && /ruchi/i.test(person))) matchedBank = findBank(/32764248561/);
+  else if (/3546|50100310323546|hdfc/i.test(txt)) matchedBank = findBank(/50100310323546/);
+  else if (/8358|ippb/i.test(txt)) matchedBank = findBank(/008710098358/);
+
+  if (matchedCC) { ccRow = String(matchedCC.rowNumber); acctLabel = matchedCC.cols[1] + " (" + matchedCC.cols[2] + ")"; }
+  if (matchedBank) { bankRow = String(matchedBank.rowNumber); acctLabel = matchedBank.cols[1]; }
+
+  let ldRow = "";
+  const matchedLD = (DATA.activeDues || []).find(l => new RegExp(l.cols[0].split(/[ /(]/)[0], "i").test(txt));
+  if (matchedLD) ldRow = String(matchedLD.rowNumber);
+
+  let actionLabel = isCred ? "Income" : "Expense";
+  if (/cred\b.*(bill|card)|cc bill|credit card bill/i.test(txt)) actionLabel = "CC Bill Pay";
+  else if (!isCred && matchedCC) actionLabel = "CC Spend";
+  else if (/ppf|fixed deposit/i.test(txt)) actionLabel = "PPF / FD Transfer";
+  else if (matchedLD) actionLabel = isCred ? "Receivable Collected" : "Payable Paid";
+
+  const rem = (c[7] && !/confirm in evening/i.test(String(c[7]))) ? String(c[7]) : category;
+  return { category, ccRow, bankRow, ldRow, actionLabel, acctLabel, remarks: rem };
+}
+
+function quickSmartConfirm(rowNumber, c) {
+  const g = smartGuess(c);
+  const targetType = g.actionLabel === "Receivable Collected" ? "Len-Den Received" : (g.actionLabel === "Payable Paid" ? "Len-Den Given" : g.actionLabel);
+  postApi({
+    action: "confirmAndApply",
+    rowNumber, person: c[1], targetType,
+    amount: Number(c[4]) || 0,
+    bankRow: g.bankRow || null,
+    ccRow: g.ccRow || null,
+    lenDenRow: g.ldRow || null,
+    category: g.category,
+    accountLabel: g.acctLabel,
+    remarks: g.remarks
+  });
+}
+
 function openConfirmModal(rowNumber, c) {
-  const bankOpts = DATA.bankAccounts.map(b => `<option value="${b.rowNumber}">${esc(b.cols[0])} - ${esc(b.cols[1])}</option>`).join("");
-  const ccOpts = DATA.creditCards.map(cc => `<option value="${cc.rowNumber}">${esc(cc.cols[0])} - ${esc(cc.cols[1])} (${esc(cc.cols[2])})</option>`).join("");
-  const ldOpts = DATA.activeDues.map(l => `<option value="${l.rowNumber}">${esc(l.cols[0])}</option>`).join("");
+  const g = smartGuess(c);
+  const actions = ["Expense","Income","CC Spend","CC Bill Pay","Receivable Collected","Payable Paid","PPF / FD Transfer","Dismiss"];
+  const actionOpts = actions.map(a => `<option ${a===g.actionLabel?'selected':''}>${a}</option>`).join("");
+  const bankOpts = DATA.bankAccounts.map(b => `<option value="${b.rowNumber}" ${String(b.rowNumber)===g.bankRow?'selected':''}>${esc(b.cols[0])} - ${esc(b.cols[1])}</option>`).join("");
+  const ccOpts = DATA.creditCards.map(cc => `<option value="${cc.rowNumber}" ${String(cc.rowNumber)===g.ccRow?'selected':''}>${esc(cc.cols[0])} - ${esc(cc.cols[1])} (${esc(cc.cols[2])})</option>`).join("");
+  const ldOpts = DATA.activeDues.map(l => `<option value="${l.rowNumber}" ${String(l.rowNumber)===g.ldRow?'selected':''}>${esc(l.cols[0])}</option>`).join("");
   openModal(`
-    <h3>Confirm Transaction</h3>
+    <h3>Smart Confirm (Pre-Filled)</h3>
     <div class="tx-sub" style="margin-bottom:10px">${esc(c[6])}</div>
-    <div class="fld"><label>Category / Action</label><select id="cType"><option>Expense</option><option>Income</option><option>CC Spend</option><option>CC Bill Pay</option><option>Receivable Collected</option><option>Payable Paid</option><option>PPF / FD Transfer</option><option>Dismiss</option></select></div>
+    <div class="fld"><label>Action (Auto-Detected)</label><select id="cType">${actionOpts}</select></div>
+    <div class="fld"><label>Category (Auto-Detected — edit if needed)</label><input id="cCat" list="catList2" value="${esc(g.category)}" /><datalist id="catList2"><option value="Fuel & Vehicle"><option value="Groceries & Dining"><option value="Rent & Bills"><option value="Travel"><option value="Medical"><option value="Shopping"><option value="Insurance / LIC"><option value="Home Support"><option value="Business / Freelance (44ADA)"><option value="Other"></datalist></div>
     <div class="fld"><label>Amount (INR)</label><input id="cAmt" type="number" step="0.01" value="${Number(c[4])||0}" /></div>
-    <div class="fld"><label>Bank Account</label><select id="cBank"><option value="">-- None --</option>${bankOpts}</select></div>
-    <div class="fld"><label>Credit Card</label><select id="cCC"><option value="">-- None --</option>${ccOpts}</select></div>
+    <div class="fld"><label>Bank Account (Auto-Detected)</label><select id="cBank"><option value="">-- None --</option>${bankOpts}</select></div>
+    <div class="fld"><label>Credit Card (Auto-Detected)</label><select id="cCC"><option value="">-- None --</option>${ccOpts}</select></div>
     <div class="fld"><label>Dues Counterparty</label><select id="cLD"><option value="">-- None --</option>${ldOpts}</select></div>
-    <div class="fld"><label>Remarks</label><input id="cRem" value="${esc(c[7])}" /></div>
+    <div class="fld"><label>Remarks (What was this for?)</label><input id="cRem" value="${esc(g.remarks)}" placeholder="Add note..." /></div>
     <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="submitConfirm(${rowNumber}, '${esc(c[1])}')">Confirm & Apply</button></div>
   `);
 }
@@ -694,6 +767,7 @@ function submitConfirm(rowNumber, person) {
   postApi({
     action: "confirmAndApply",
     rowNumber, person, targetType,
+    category: document.getElementById("cCat").value,
     amount: Number(document.getElementById("cAmt").value),
     bankRow: document.getElementById("cBank").value || null,
     ccRow: document.getElementById("cCC").value || null,
