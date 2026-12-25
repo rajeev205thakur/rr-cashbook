@@ -206,12 +206,20 @@ function doPost(e) {
 // 15-Minute Gmail Auto-Sync Trigger (Set in Apps Script -> Triggers)
 function syncGmailEvery15Min() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  const threads = GmailApp.search('newer_than:1d (CBSSBI OR "HDFC Bank" OR Wise OR PayPal OR "LIC of India" OR CRED OR Suryoday)', 0, 15);
+  const threads = GmailApp.search('newer_than:1d (CBSSBI OR "HDFC Bank" OR Wise OR PayPal OR "LIC of India" OR CRED OR Suryoday OR Deccan OR Outlier OR Scaler)', 0, 20);
   threads.forEach(th => {
     const msg = th.getMessages().pop();
     const txt = msg.getSubject() + " " + msg.getPlainBody().slice(0, 400);
     ingestText(ss, "Auto-Gmail", "Gmail Alert", txt);
   });
+}
+
+function setupCloudTriggers() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === "syncGmailEvery15Min") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("syncGmailEvery15Min").timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger("syncGmailEvery15Min").timeBased().atHour(23).everyDays(1).inTimezone("Asia/Kolkata").create();
 }
 
 function ingestText(ss, person, source, text) {
