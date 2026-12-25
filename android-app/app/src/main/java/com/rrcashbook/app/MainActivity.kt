@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl("https://rajeev205thakur.github.io/rr-cashbook/")
 
         val prefs = getSharedPreferences("rr_prefs", Context.MODE_PRIVATE)
+        DailyReminderReceiver.scheduleDaily(this)
         if (!prefs.contains("owner")) {
             AlertDialog.Builder(this)
                 .setTitle("Select Phone Owner")

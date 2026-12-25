@@ -6,578 +6,355 @@
   <meta name="theme-color" content="#0F172A" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
-  <title>Ruchi & Rajeev — Cashbook FY 26-27</title>
+  <link rel="icon" href="icon-192.png" />
+  <title>R&R Cashbook — Portfolio & Daily Ledger</title>
   <style>
     :root {
       --bg:#05070B; --shell:#0F172A; --card:#162032; --card2:#1E293B; --border:rgba(148,163,184,0.14);
-      --text:#F8FAFC; --muted:#94A3B8; --accent:#38BDF8; --green:#10B981; --amber:#F59E0B; --red:#EF4444;
+      --text:#F8FAFC; --muted:#94A3B8; --accent:#38BDF8; --green:#10B981; --amber:#F59E0B; --red:#EF4444; --gold:#F5C451;
     }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif; }
     body { margin:0; background:var(--bg); color:var(--text); display:flex; justify-content:center; min-height:100vh; }
     .app-shell { width:100%; max-width:440px; background:var(--shell); min-height:100vh; position:relative; padding-bottom:84px; box-shadow:0 0 60px rgba(0,0,0,0.8); }
-    header {
-      position:sticky; top:0; z-index:20; padding:14px 16px 12px;
-      background:rgba(15,23,42,0.9); backdrop-filter:blur(14px);
-      border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;
-    }
+    header { position:sticky; top:0; z-index:20; padding:13px 16px 11px; background:rgba(15,23,42,0.92); backdrop-filter:blur(14px); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
     .brand { display:flex; align-items:center; gap:10px; }
-    .logo { width:36px; height:36px; border-radius:11px; background:linear-gradient(135deg,#1D4ED8,#38BDF8); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; color:#fff; }
+    .logo { width:36px; height:36px; border-radius:10px; overflow:hidden; flex-shrink:0; background:#065f46; display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; }
+    .logo img { width:100%; height:100%; object-fit:cover; }
     .brand h1 { margin:0; font-size:15px; font-weight:700; }
     .status-pill { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); margin-top:2px; }
     .dot { width:7px; height:7px; border-radius:50%; background:var(--amber); }
     .dot.live { background:var(--green); box-shadow:0 0 8px var(--green); }
     .hdr-actions { display:flex; gap:8px; }
-    .icon-btn { width:34px; height:34px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer; }
-    main { padding:14px 14px 10px; }
-
-    .hero { background:linear-gradient(135deg,#1E3A8A 0%,#172554 55%,#0F172A 100%); border:1px solid rgba(56,189,248,0.28); border-radius:20px; padding:18px; margin-bottom:14px; }
+    .icon-btn { width:34px; height:34px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:14px; }
+    main { padding:14px; }
+    .hero { background:linear-gradient(135deg,#064E3B 0%,#0F172A 85%); border:1px solid rgba(245,196,81,0.35); border-radius:20px; padding:18px; margin-bottom:14px; }
     .hero-top { display:flex; justify-content:space-between; align-items:center; }
-    .hero-lbl { font-size:11px; text-transform:uppercase; letter-spacing:0.8px; color:#BAE6FD; font-weight:600; }
-    .badge { font-size:10px; padding:3px 8px; border-radius:99px; background:rgba(56,189,248,0.18); color:#7DD3FC; font-weight:600; }
-    .hero-val { font-size:28px; font-weight:800; margin:6px 0 12px; }
+    .hero-lbl { font-size:11px; text-transform:uppercase; letter-spacing:0.8px; color:#A7F3D0; font-weight:600; }
+    .badge { font-size:10px; padding:3px 8px; border-radius:99px; background:rgba(245,196,81,0.18); color:var(--gold); font-weight:700; }
+    .hero-val { font-size:28px; font-weight:800; margin:6px 0 12px; color:#fff; }
     .hero-split { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.12); }
-    .hero-sub { font-size:11px; color:#93C5FD; }
+    .hero-sub { font-size:11px; color:#A7F3D0; }
     .hero-num { font-size:15px; font-weight:700; margin-top:2px; }
-
     .kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
     .kpi { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:13px; }
     .kpi .lbl { font-size:11px; color:var(--muted); font-weight:500; }
-    .kpi .val { font-size:17px; font-weight:700; margin-top:4px; }
+    .kpi .val { font-size:16px; font-weight:700; margin-top:4px; }
     .kpi .sub { font-size:11px; color:var(--muted); margin-top:3px; }
-
     .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:12px; }
     .card-hdr { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
     .card-hdr h3 { margin:0; font-size:14px; font-weight:700; }
     .chips { display:flex; gap:6px; margin-bottom:12px; overflow-x:auto; }
     .chip { padding:6px 12px; border-radius:99px; font-size:12px; font-weight:600; border:1px solid var(--border); background:var(--card); color:var(--muted); cursor:pointer; white-space:nowrap; }
     .chip.active { background:var(--accent); color:#090D16; border-color:var(--accent); }
-    .search { width:100%; padding:10px 12px; border-radius:12px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:13px; margin-bottom:12px; outline:none; }
-
     .tx-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); gap:10px; }
     .tx-row:last-child { border-bottom:none; }
-    .tx-left { display:flex; align-items:center; gap:10px; min-width:0; }
-    .avatar { width:36px; height:36px; border-radius:11px; background:var(--card2); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; flex-shrink:0; }
-    .tx-title { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .tx-left { min-width:0; flex:1; }
+    .tx-title { font-size:13px; font-weight:600; }
     .tx-sub { font-size:11px; color:var(--muted); margin-top:2px; }
-    .amt { font-size:13.5px; font-weight:700; white-space:nowrap; }
-    .green { color:var(--green); } .red { color:var(--red); } .amber { color:var(--amber); } .accent { color:var(--accent); }
-
-    .bar-wrap { margin:8px 0; }
-    .bar-top { display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; }
-    .bar-bg { height:7px; background:var(--card2); border-radius:99px; overflow:hidden; }
-    .bar-fill { height:100%; border-radius:99px; }
-
-    .conf-card { background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); border-radius:14px; padding:12px; margin-bottom:10px; }
-    .conf-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-    .mini-btn { padding:5px 9px; border-radius:8px; border:1px solid var(--border); background:var(--card2); color:var(--text); font-size:11px; font-weight:600; cursor:pointer; }
-    .mini-btn:hover { border-color:var(--accent); color:var(--accent); }
-
-    nav {
-      position:fixed; bottom:0; width:100%; max-width:440px; height:66px;
-      background:rgba(15,23,42,0.95); backdrop-filter:blur(16px);
-      border-top:1px solid var(--border); display:flex; justify-content:space-around; align-items:center; z-index:25;
-    }
-    nav button { position:relative; background:none; border:none; color:var(--muted); font-size:10px; font-weight:600; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; padding:6px 8px; }
-    nav button.active { color:var(--accent); }
-    nav svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-    .nav-badge { position:absolute; top:2px; right:2px; background:var(--amber); color:#090D16; font-size:9px; font-weight:800; padding:1px 5px; border-radius:99px; }
-
-    .fab {
-      position:fixed; right:calc(50% - 204px); bottom:78px;
-      width:52px; height:52px; border-radius:16px; border:none;
-      background:linear-gradient(135deg,#0EA5E9,#38BDF8); color:#090D16;
-      font-size:26px; font-weight:700; box-shadow:0 8px 20px rgba(56,189,248,0.4);
-      cursor:pointer; z-index:22; display:flex; align-items:center; justify-content:center;
-    }
-    @media (max-width:440px) { .fab { right:16px; } }
-
-    .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(4px); z-index:40; align-items:flex-end; justify-content:center; }
-    .modal.open { display:flex; }
-    .sheet { background:var(--shell); border-top:1px solid var(--border); border-radius:22px 22px 0 0; padding:18px 16px 26px; width:100%; max-width:440px; max-height:90vh; overflow-y:auto; }
-    .sheet h3 { margin:0 0 14px; font-size:16px; }
-    label { font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase; }
-    input, select { width:100%; padding:11px 12px; margin:5px 0 12px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:#fff; font-size:14px; outline:none; }
-    .btn { width:100%; padding:13px; border:none; border-radius:12px; background:linear-gradient(135deg,#0EA5E9,#38BDF8); color:#090D16; font-weight:700; font-size:14px; cursor:pointer; }
-    .btn-sec { background:var(--card2); color:var(--text); margin-top:8px; }
-    .hidden { display:none; }
+    .tx-right { text-align:right; flex-shrink:0; }
+    .tx-amt { font-size:13px; font-weight:700; }
+    .pos { color:var(--green); } .neg { color:var(--red); } .warn { color:var(--amber); } .gold { color:var(--gold); }
+    .mini-btn { margin-top:4px; padding:4px 9px; border-radius:8px; border:1px solid var(--border); background:var(--card2); color:var(--accent); font-size:11px; font-weight:600; cursor:pointer; }
+    .bar-bg { height:6px; border-radius:99px; background:rgba(255,255,255,0.08); margin-top:6px; overflow:hidden; }
+    .bar-fill { height:100%; border-radius:99px; background:linear-gradient(90deg,var(--green),var(--amber)); }
+    nav.bottom { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:440px; z-index:30; background:rgba(15,23,42,0.96); backdrop-filter:blur(14px); border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(5,1fr); padding:6px 4px 10px; }
+    .nav-btn { background:none; border:none; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; font-weight:600; cursor:pointer; position:relative; }
+    .nav-btn.active { color:var(--accent); }
+    .nav-badge { position:absolute; top:-2px; right:10px; background:var(--red); color:#fff; font-size:9px; font-weight:700; padding:1px 5px; border-radius:99px; }
+    .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:50; display:none; align-items:flex-end; justify-content:center; }
+    .modal-bg.open { display:flex; }
+    .modal { width:100%; max-width:440px; background:var(--shell); border-top-left-radius:22px; border-top-right-radius:22px; padding:18px 16px 24px; border-top:1px solid var(--border); max-height:88vh; overflow-y:auto; }
+    .modal h3 { margin:0 0 12px; font-size:16px; }
+    .fld { margin-bottom:10px; }
+    .fld label { display:block; font-size:11px; color:var(--muted); margin-bottom:4px; font-weight:600; }
+    .fld input, .fld select { width:100%; padding:10px 12px; border-radius:11px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:13px; }
+    .btn-row { display:flex; gap:8px; margin-top:14px; }
+    .btn { flex:1; padding:11px; border-radius:12px; border:none; font-size:13px; font-weight:700; cursor:pointer; }
+    .btn-pri { background:var(--accent); color:#090D16; }
+    .btn-sec { background:var(--card2); color:var(--text); }
+    .toast { position:fixed; top:66px; left:50%; transform:translateX(-50%); background:#065f46; color:#fff; padding:8px 14px; border-radius:99px; font-size:12px; font-weight:600; z-index:60; display:none; }
   </style>
 </head>
 <body>
 <div class="app-shell">
   <header>
     <div class="brand">
-      <div class="logo">R&amp;R</div>
+      <div class="logo"><img src="icon-192.png" onerror="this.style.display='none';this.parentNode.textContent='R&R';" /></div>
       <div>
-        <h1>Ruchi &amp; Rajeev</h1>
-        <div class="status-pill"><span class="dot" id="statusDot"></span><span id="syncStatus">FY 26-27 • Tap ⚙️ to Sync</span></div>
+        <h1>R&R Cashbook</h1>
+        <div class="status-pill"><span class="dot" id="syncDot"></span><span id="syncTxt">Connecting...</span></div>
       </div>
     </div>
     <div class="hdr-actions">
-      <button class="icon-btn" title="Refresh" onclick="loadData()">↻</button>
-      <button class="icon-btn" title="Settings" onclick="openSettings()">⚙️</button>
+      <button class="icon-btn" onclick="openQuickAdd()" title="Add Entry">＋</button>
+      <button class="icon-btn" onclick="loadData()" title="Refresh">↻</button>
     </div>
   </header>
 
-  <main>
-    <!-- HOME TAB -->
-    <section id="tab-dash">
+  <main id="content"></main>
+
+  <nav class="bottom">
+    <button class="nav-btn active" onclick="setTab('portfolio',this)"><span>📊</span><span>Portfolio</span></button>
+    <button class="nav-btn" onclick="setTab('pending',this)"><span>🔔</span><span>Pending</span><span class="nav-badge" id="pendBadge" style="display:none">0</span></button>
+    <button class="nav-btn" onclick="setTab('cards',this)"><span>💳</span><span>Cards</span></button>
+    <button class="nav-btn" onclick="setTab('lenden',this)"><span>🤝</span><span>Len-Den</span></button>
+    <button class="nav-btn" onclick="setTab('ledger',this)"><span>📒</span><span>Ledger</span></button>
+  </nav>
+</div>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwNLFV6dpnVMBGP65avHCbXz5FOwe7V3rHyo8nr_05ArTYd-ZfWMXwHeyeMnu9iRHRj/exec";
+let API_URL = localStorage.getItem("rr_api_url") || DEFAULT_API_URL;
+let DATA = null;
+let TAB = "portfolio";
+let OWNER_FILTER = "All";
+
+const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 2600);
+}
+
+async function loadData() {
+  try {
+    document.getElementById("syncTxt").textContent = "Syncing...";
+    const res = await fetch(API_URL + "?action=summary");
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || "API error");
+    DATA = json;
+    document.getElementById("syncDot").classList.add("live");
+    document.getElementById("syncTxt").textContent = "Live • " + new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
+    const pc = (json.pendingItems || []).length;
+    const pb = document.getElementById("pendBadge");
+    pb.textContent = pc; pb.style.display = pc > 0 ? "inline-block" : "none";
+    render();
+  } catch (e) {
+    document.getElementById("syncTxt").textContent = "Offline / Retry";
+    toast("Sync failed: " + e.message);
+  }
+}
+
+async function postApi(payload) {
+  toast("Saving...");
+  const res = await fetch(API_URL, { method:"POST", body: JSON.stringify(payload) });
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || "Save failed");
+  closeModal();
+  toast("Saved to Sheet!");
+  await loadData();
+}
+
+function setTab(t, btn) {
+  TAB = t;
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  render();
+}
+
+function ownerChips() {
+  return `<div class="chips">${["All","Rajeev","Ruchi"].map(o => `<button class="chip ${OWNER_FILTER===o?'active':''}" onclick="OWNER_FILTER='${o}';render()">${o}</button>`).join("")}</div>`;
+}
+
+function matchOwner(rowOwner) {
+  return OWNER_FILTER === "All" || String(rowOwner || "").toLowerCase().includes(OWNER_FILTER.toLowerCase());
+}
+
+function render() {
+  const el = document.getElementById("content");
+  if (!DATA) { el.innerHTML = `<div class="card">Loading portfolio...</div>`; return; }
+  const k = DATA.kpis || {};
+
+  if (TAB === "portfolio") {
+    el.innerHTML = `
       <div class="hero">
-        <div class="hero-top">
-          <span class="hero-lbl">Total Portfolio (Savings + FDs + PPF + MF)</span>
-          <span class="badge">FY 2026-27</span>
-        </div>
-        <div class="hero-val" id="k-port">₹10,86,630</div>
+        <div class="hero-top"><span class="hero-lbl">Estimated Net Worth (25-Dec-2026)</span><span class="badge">LIVE SHEET</span></div>
+        <div class="hero-val">${inr(k.netWorth)}</div>
         <div class="hero-split">
-          <div><div class="hero-sub">Rajeev Portfolio</div><div class="hero-num" id="k-rport">₹5,96,548</div></div>
-          <div><div class="hero-sub">Ruchi Portfolio</div><div class="hero-num" id="k-ruport">₹4,90,082</div></div>
+          <div><div class="hero-sub">Bank + Wallet Cash</div><div class="hero-num">${inr(k.liquidSavings)}</div></div>
+          <div><div class="hero-sub">FDs + PPF + iBrix</div><div class="hero-num gold">${inr((k.activeFDs||0)+(k.fdAccruedGains||0)+(k.ppfTotal||0)+(k.iBrixTotal||0))}</div></div>
         </div>
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi"><div class="lbl">Total Income</div><div class="val green" id="k-inc">₹17,96,216</div><div class="sub" id="k-inc-sub">44ADA Est: ₹8,98,108</div></div>
-        <div class="kpi"><div class="lbl">True Expenses</div><div class="val red" id="k-exp">₹7,36,319</div><div class="sub">Excl. FDs, Len-Den &amp; CC double-count</div></div>
-        <div class="kpi"><div class="lbl">Net Surplus (Income − True Exp)</div><div class="val green" id="k-surplus">₹10,59,897</div><div class="sub" id="k-surplus-sub">Savings Rate: 59%</div></div>
-        <div class="kpi"><div class="lbl">Liquid Bank Cash</div><div class="val accent" id="k-sav">₹1,50,774</div><div class="sub">SBI + HDFC + Ruchi SBI</div></div>
-        <div class="kpi" style="grid-column:span 2;cursor:pointer;display:flex;justify-content:space-between;align-items:center" onclick="switchTab('conf',document.getElementById('nav-conf'))">
-          <div><div class="lbl">Pending Confirmations</div><div class="sub">Tap to review &amp; tag transactions →</div></div>
-          <div class="val amber" id="k-conf" style="margin-top:0">48</div>
-        </div>
+        <div class="kpi"><div class="lbl">Suryoday FDs (10)</div><div class="val pos">${inr(k.activeFDs)}</div><div class="sub">+${inr(k.fdAccruedGains)} gains (8.25%)</div></div>
+        <div class="kpi"><div class="lbl">PPF (3962) & iBrix</div><div class="val">${inr((k.ppfTotal||0)+(k.iBrixTotal||0))}</div><div class="sub">PPF ${inr(k.ppfTotal)} • iBrix ${inr(k.iBrixTotal)}</div></div>
+        <div class="kpi"><div class="lbl">To Receive (Len-Den)</div><div class="val pos">${inr(k.totalReceivable)}</div><div class="sub">Prachi, Sakshi, Harish, Saurabh</div></div>
+        <div class="kpi"><div class="lbl">CC Due / To Give</div><div class="val neg">${inr((k.totalCCDue||0)+(k.totalPayable||0))}</div><div class="sub">CC ${inr(k.totalCCDue)} • Vikash ${inr(k.totalPayable)}</div></div>
       </div>
 
       <div class="card">
-        <div class="card-hdr"><h3>Client Revenue Share</h3><span class="sub">01 Apr – 25 Dec 2026</span></div>
-        <div id="client-bars"></div>
+        <div class="card-hdr"><h3>Monthly Recurring Commitments</h3><span class="badge">4th & 5th</span></div>
+        ${(DATA.commitments || []).map(c => {
+          const r = c.cols;
+          return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[1])} (${esc(r[0])})</div><div class="tx-sub">${esc(r[3])} • ${esc(r[4])}</div></div><div class="tx-right"><div class="tx-amt warn">${inr(r[2])}</div><div class="tx-sub">${esc(r[5])}</div></div></div>`;
+        }).join("")}
       </div>
 
       <div class="card">
-        <div class="card-hdr"><h3>Recent Earnings</h3><span class="sub" style="cursor:pointer;color:var(--accent)" onclick="switchTab('inc',document.getElementById('nav-inc'))">See All →</span></div>
-        <div id="home-recent"></div>
+        <div class="card-hdr"><h3>Evening Review Status</h3><button class="mini-btn" onclick="document.querySelectorAll('.nav-btn')[1].click()">Open Pending</button></div>
+        <div class="tx-sub">All SMS / CRED / UPI alerts are captured silently into <b>Pending</b> and wait for your daily 7:30–8:00 PM confirmation (${k.pendingConfirmations || 0} pending).</div>
       </div>
-    </section>
+    `;
+  }
 
-    <!-- INCOME TAB (with Edit) -->
-    <section id="tab-inc" class="hidden">
-      <div class="chips" id="inc-chips">
-        <button class="chip active" onclick="filterInc('ALL',this)">All</button>
-        <button class="chip" onclick="filterInc('Rajeev',this)">Rajeev</button>
-        <button class="chip" onclick="filterInc('Ruchi',this)">Ruchi</button>
-        <button class="chip" onclick="filterInc('Deccan',this)">Deccan.ai</button>
-        <button class="chip" onclick="filterInc('Outlier',this)">Outlier</button>
-        <button class="chip" onclick="filterInc('Scaler',this)">Scaler</button>
-      </div>
-      <input class="search" id="inc-search" placeholder="Search client, bank or remarks..." oninput="renderIncome()" />
-      <div class="card"><div id="list-inc"></div></div>
-    </section>
-
-    <!-- DEDICATED CONFIRMATIONS TAB -->
-    <section id="tab-conf" class="hidden">
+  else if (TAB === "pending") {
+    const items = (DATA.pendingItems || []).filter(x => matchOwner(x.cols[1]));
+    el.innerHTML = ownerChips() + `
       <div class="card">
-        <div class="card-hdr"><h3>Daily &amp; Doubtful Confirmations</h3><span class="badge" id="conf-badge">48 Pending</span></div>
-        <div class="sub" style="margin-bottom:10px">Tap a tag or Edit Amount to update Google Sheet directly.</div>
-        <div id="list-conf"></div>
-      </div>
-    </section>
+        <div class="card-hdr"><h3>Pending Verification (${items.length})</h3><span class="badge">Evening 7:45 PM</span></div>
+        ${items.length === 0 ? `<div class="tx-sub">All caught up! Zero pending transactions.</div>` : items.map(x => {
+          const c = x.cols;
+          return `<div class="tx-row">
+            <div class="tx-left">
+              <div class="tx-title">${esc(c[1])} • ${esc(c[2])} (${esc(c[3])})</div>
+              <div class="tx-sub">${String(c[0]).slice(0,10)} • ${esc(c[6])}</div>
+            </div>
+            <div class="tx-right">
+              <div class="tx-amt ${/credit/i.test(c[3])?'pos':'neg'}">${inr(c[4])}</div>
+              <button class="mini-btn" onclick='openConfirmModal(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>Confirm</button>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>`;
+  }
 
-    <!-- PAYABLES & RECEIVABLES (DUE / SETTLEMENTS) TAB -->
-    <section id="tab-due" class="hidden">
+  else if (TAB === "cards") {
+    const cards = (DATA.creditCards || []).filter(x => matchOwner(x.cols[0]));
+    const banks = (DATA.bankAccounts || []).filter(x => matchOwner(x.cols[0]));
+    el.innerHTML = ownerChips() + `
       <div class="card">
-        <div class="card-hdr"><h3>Receivables (Others Owe Us)</h3><span class="amt green" id="due-rec-tot">₹0</span></div>
-        <div id="list-due-rec"></div>
+        <div class="card-hdr"><h3>Credit Cards (${cards.length})</h3><span class="badge">Avail ${inr(k.totalCCAvailable)}</span></div>
+        ${cards.map(x => {
+          const c = x.cols;
+          const lim = Number(c[3]) || 1, used = Number(c[5]) || 0, pct = Math.min(100, Math.round((used / lim) * 100));
+          return `<div class="tx-row" style="display:block">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div><div class="tx-title">${esc(c[0])} • ${esc(c[1])} (${esc(c[2])})</div><div class="tx-sub">${esc(c[7])}</div></div>
+              <div style="text-align:right"><div class="tx-amt ${Number(c[6])>0?'neg':'pos'}">Due ${inr(c[6])}</div><button class="mini-btn" onclick='openEditCC(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>Edit</button></div>
+            </div>
+            <div class="tx-sub" style="margin-top:6px">Limit ${inr(lim)} • Used ${inr(used)} • <b>Avail ${inr(c[4])}</b></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+          </div>`;
+        }).join("")}
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><h3>Bank Accounts & Wallets</h3><span class="badge">${inr(k.liquidSavings)}</span></div>
+        ${banks.map(x => {
+          const b = x.cols;
+          const bal = Number(String(b[3]).replace(/[^\d.-]/g,"")) || 0;
+          return `<div class="tx-row">
+            <div class="tx-left"><div class="tx-title">${esc(b[0])} • ${esc(b[1])}</div><div class="tx-sub">${esc(b[5])} • ${esc(b[4])}</div></div>
+            <div class="tx-right"><div class="tx-amt pos">${inr(bal)}</div><button class="mini-btn" onclick='openEditBank(${x.rowNumber}, "${esc(b[1])}", ${bal})'>Update</button></div>
+          </div>`;
+        }).join("")}
+        ${(DATA.wallets || []).filter(w => /amazon/i.test(w.cols[1])).map(w => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(w.cols[0])} • ${esc(w.cols[1])}</div><div class="tx-sub">${esc(w.cols[4])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(w.cols[2])}</div></div></div>`).join("")}
+      </div>`;
+  }
+
+  else if (TAB === "lenden") {
+    const ld = (DATA.activeLenDen || []).filter(x => matchOwner(x.cols[1]));
+    el.innerHTML = ownerChips() + `
+      <div class="kpi-grid">
+        <div class="kpi"><div class="lbl">Total To Receive</div><div class="val pos">${inr(k.totalReceivable)}</div></div>
+        <div class="kpi"><div class="lbl">Total To Give (Vikash)</div><div class="val neg">${inr(k.totalPayable)}</div></div>
       </div>
       <div class="card">
-        <div class="card-hdr"><h3>Payables (We Owe / Deposits Held)</h3><span class="amt red" id="due-pay-tot">₹0</span></div>
-        <div id="list-due-pay"></div>
+        <div class="card-hdr"><h3>Active Len-Den & EMIs</h3><span class="badge">Live</span></div>
+        ${ld.map(x => {
+          const r = x.cols;
+          const isRec = /receive/i.test(r[2]);
+          return `<div class="tx-row">
+            <div class="tx-left">
+              <div class="tx-title">${esc(r[0])} (${esc(r[1])})</div>
+              <div class="tx-sub">${esc(r[2])} • Total ${inr(r[3])} | Paid ${inr(r[4])}</div>
+              <div class="tx-sub">${esc(r[6])}</div>
+            </div>
+            <div class="tx-right">
+              <div class="tx-amt ${isRec?'pos':'neg'}">${inr(r[5])}</div>
+              <button class="mini-btn" onclick='openEditLenDen(${x.rowNumber}, ${JSON.stringify(r).replace(/'/g,"&#39;")})'>Update</button>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>`;
+  }
+
+  else if (TAB === "ledger") {
+    const rows = (DATA.earningsWithRows || []).slice(0, 20);
+    el.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi"><div class="lbl">FY 26-27 Income</div><div class="val pos">${inr(k.totalIncome)}</div></div>
+        <div class="kpi"><div class="lbl">FY 26-27 True Exp</div><div class="val neg">${inr(k.totalExpenses)}</div></div>
       </div>
       <div class="card">
-        <div class="card-hdr"><h3>1. True Business &amp; Personal Expenses</h3><span class="amt red" id="exp-true-tot">₹7,36,319</span></div>
-        <div class="sub" style="margin-bottom:8px">Actual consumption &amp; business costs (excludes FDs, settlements &amp; CC bills).</div>
-        <div id="list-exp-true"></div>
-      </div>
-      <div class="card">
-        <div class="card-hdr"><h3>2. Credit Card Bill Settlements</h3><span class="amt amber" id="exp-cc-tot">₹6,70,909</span></div>
-        <div class="sub" style="margin-bottom:8px">Non-double-counted bank-to-card repayments (excluded from True Expenses).</div>
-        <div id="list-exp-cc"></div>
-      </div>
-      <div class="card">
-        <div class="card-hdr"><h3>3. Asset Transfers (FDs / PPF / MF)</h3><span class="amt accent" id="exp-asset-tot">₹12,06,606</span></div>
-        <div class="sub" style="margin-bottom:8px">Capital moved to Suryoday FDs, PPF &amp; Mutual Funds (retained wealth).</div>
-        <div id="list-exp-asset"></div>
-      </div>
-    </section>
-
-    <!-- PORTFOLIO TAB -->
-    <section id="tab-sav" class="hidden">
-      <div class="card">
-        <div class="card-hdr"><h3>Bank Savings Accounts</h3><span class="amt accent" id="sav-bank-tot">₹1,50,774</span></div>
-        <div id="list-banks"></div>
-      </div>
-      <div class="card">
-        <div class="card-hdr"><h3>Suryoday Active FDs (8.25% p.a.)</h3><span class="amt amber" id="sav-fd-tot">₹9,00,000</span></div>
-        <div id="list-fds"></div>
-      </div>
-      <div class="card">
-        <div class="card-hdr"><h3>PPF, iWebricks, EPF &amp; Insurance</h3></div>
-        <div class="tx-row"><div class="tx-left"><div class="avatar">PPF</div><div><div class="tx-title">SBI PPF (Rajeev)</div><div class="tx-sub">Standing Instruction ₹1,000/mo (FY 26-27)</div></div></div><div class="amt green">₹9,000</div></div>
-        <div class="tx-row"><div class="tx-left"><div class="avatar">iW</div><div><div class="tx-title">iWebricks Fractional Property (Rajeev)</div><div class="tx-sub">Active Account • Update balance in Sheet</div></div></div><div class="amt accent">Active</div></div>
-        <div class="tx-row"><div class="tx-left"><div class="avatar">EPF</div><div><div class="tx-title">EPF / EPFO (Ruchi)</div><div class="tx-sub">Active • ₹10,638 claimed 24-Jun-2026</div></div></div><div class="amt accent">Active</div></div>
-        <div class="tx-row"><div class="tx-left"><div class="avatar">LIC</div><div><div class="tx-title">3 LIC Policies + Star Health</div><div class="tx-sub">Incl. ₹12,509 paid 25-Dec-2026</div></div></div><div class="amt accent">₹30,597</div></div>
-        <div class="tx-row"><div class="tx-left"><div class="avatar">MF</div><div><div class="tx-title">Mutual Funds &amp; Shares</div><div class="tx-sub">Confirmed NIL (Zero active holdings)</div></div></div><div class="amt">₹0</div></div>
-      </div>
-    </section>
-  </main>
-
-  <button class="fab" onclick="openAddModal()" title="Add Entry">+</button>
-
-  <nav>
-    <button class="active" onclick="switchTab('dash', this)">
-      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Home
-    </button>
-    <button id="nav-inc" onclick="switchTab('inc', this)">
-      <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>Income
-    </button>
-    <button id="nav-conf" onclick="switchTab('conf', this)">
-      <span class="nav-badge" id="nav-conf-badge">48</span>
-      <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Confirm
-    </button>
-    <button onclick="switchTab('due', this)">
-      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Due/Settle
-    </button>
-    <button onclick="switchTab('sav', this)">
-      <svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Portfolio
-    </button>
-  </nav>
-</div>
-
-<!-- ADD / EDIT ENTRY MODAL -->
-<div class="modal" id="addModal">
-  <div class="sheet">
-    <h3 id="modal-title">Add Entry to Google Sheet</h3>
-    <input type="hidden" id="f-row" value="" />
-    <label>Entry Type</label>
-    <select id="f-kind" onchange="toggleKind()">
-      <option value="addEarning">Income / Earning</option>
-      <option value="addLenDen">Payable / Receivable (Settlement)</option>
-    </select>
-    <label>Date</label><input type="date" id="f-date" />
-    <label>Account Owner</label>
-    <select id="f-person"><option>Rajeev</option><option>Ruchi</option></select>
-    <div id="grp-client"><label>Client / Source</label><input type="text" id="f-client" placeholder="Deccan.ai, Outlier, Scaler, Interest" /></div>
-    <div id="grp-ld" class="hidden">
-      <label>Person / Counterparty</label><input type="text" id="f-cp" placeholder="Vikash Thakur, Umesh Somkuwar..." />
-      <label>Direction</label><select id="f-dir"><option value="Received">Received (Deposit / Returned to us)</option><option value="Given">Given (Paid / Lent by us)</option></select>
-    </div>
-    <label>Amount (INR)</label><input type="number" id="f-amt" placeholder="0.00" />
-    <label>Bank Account</label>
-    <select id="f-bank"><option>SBI (41996631743)</option><option>HDFC (50100310323546)</option><option>IPPB (008710098358)</option></select>
-    <label>Remarks / Purpose</label><input type="text" id="f-rem" placeholder="Project / Note" />
-    <button class="btn" onclick="submitEntry()">Save to Google Sheet</button>
-    <button class="btn btn-sec" onclick="closeModal()">Cancel</button>
-  </div>
-</div>
-
-<!-- SETTINGS SHEET -->
-<div class="modal" id="setModal">
-  <div class="sheet">
-    <h3>Connect Live Google Sheet</h3>
-    <p class="sub" style="margin-top:0">Deploy <code>Code.gs</code> as a Web App in your FY 2026-27 Google Sheet and paste the URL below.</p>
-    <label>Apps Script Web App URL</label>
-    <input type="url" id="s-url" placeholder="https://script.google.com/macros/s/.../exec" />
-    <button class="btn" onclick="saveSettings()">Save &amp; Sync Live</button>
-    <button class="btn btn-sec" onclick="document.getElementById('setModal').classList.remove('open')">Close</button>
-  </div>
-</div>
-
-<script>
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
-  const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwNLFV6dpnVMBGP65avHCbXz5FOwe7V3rHyo8nr_05ArTYd-ZfWMXwHeyeMnu9iRHRj/exec";
-  const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
-  const getUrl = () => localStorage.getItem("cashbook_api_url") || DEFAULT_API_URL;
-  let incFilter = "ALL";
-
-  let STATE = {
-    kpis: {
-      rajeevIncome: 1041350.61, ruchiIncome: 754865.71, totalIncome: 1796216.32,
-      deccanTotal: 905699.75, outlierTotal: 551959.57, scalerTotal: 336438.00,
-      totalOutflows: 783918.30, totalExpenses: 783918.30, ccSettlements: 653011.29, assetTransfers: 1256605.50,
-      netSurplus: 1012298.02, liquidSavings: 150774.34, activeFDs: 900000, ppfTotal: 9000, mfTotal: 0,
-      pendingConfirmations: 48
-    },
-    recentEarnings: [
-      ["2026-12-24","2026-12","Rajeev","Deccan.ai (Wise)",76360.20,"SBI (41996631743)","Business","Wise Payout"],
-      ["2026-12-24","2026-12","Ruchi","Deccan.ai (Wise)",53223.84,"HDFC (50100310323546)","Business","Wise Payout"],
-      ["2026-12-16","2026-12","Rajeev","Deccan.ai (Wise)",8501.00,"SBI (41996631743)","Business","Ref DAIFLIND120566"],
-      ["2026-12-01","2026-12","Rajeev","Deccan.ai (Wise)",131477.00,"SBI (41996631743)","Business","Project GAB"],
-      ["2026-12-01","2026-12","Ruchi","Deccan.ai (Wise)",102637.00,"HDFC (50100310323546)","Business","Project GAB"]
-    ],
-    earningsWithRows: [],
-    expensesSummary: [
-      ["Investment","Suryoday FD / MF / PPF",593177.50,0,613428.00,1206605.50],
-      ["Personal Expense","Rent, Shopping, Medical & Travel",188712.19,145200.00,391860.94,725773.13],
-      ["Credit Card Repayment","CRED / SBI Card Bills",104505.25,152014.00,414390.04,670909.29],
-      ["Family / Friends / Team","Settlements & Team Payouts",530739.44,118780.00,78295.00,727814.44],
-      ["Loan EMI / Repayment","Federal / Vikash EMIs",0,56340.00,69979.00,126319.00],
-      ["Business / Utility Expense","OpenAI, Broadband & Tools",6346.00,4200.00,0,10546.00]
-    ],
-    lenDenSummary: [
-      ["Vikash Kumar Thakur",75400,56340,19060],["Umesh Somkuwar",0,48000,-48000],
-      ["Saraswati Kumari",0,52500,-52500],["Anita Kumari",0,10000,-10000],["Rajnikant Choukiker",15000,0,15000]
-    ],
-    confirmationsWithRows: [],
-    savingsAccounts: [
-      ["Rajeev","SBI (41996631743)","SBIN0030184",124120.16,"25-Dec-2026","Active (Primary)"],
-      ["Ruchi","HDFC (50100310323546)","HDFC0000404",25525.31,"13-Dec-2026","Active (Primary)"],
-      ["Ruchi","SBI (32764248561)","SBIN0030184",1128.87,"31-Mar-2026","Active (Secondary)"],
-      ["Rajeev","IPPB (008710098358)","IPOS0000001",0,"22-Dec-2026","Active (ITR Refund)"],
-      ["Rajeev","STANC (80010249131)","SCBL0036069",0,"08-Sep-2026","CLOSED (Aug 2026)"]
-    ],
-    activeFDsList: [
-      ["263005988517","Rajeev","11-Sep-2026",150000,"8.25%","Active"],["263007694117","Rajeev","11-Nov-2026",150000,"8.25%","Active"],
-      ["263007785686","Rajeev","13-Nov-2026",100000,"8.25%","Active"],["263008092501","Rajeev","25-Nov-2026",50000,"8.25%","Active"],
-      ["263006594333","Ruchi","05-Oct-2026",100000,"8.25%","Active"],["263007694153+5","Ruchi","Nov-Dec 2026",350000,"8.25%","Active"]
-    ]
-  };
-
-  function switchTab(id, btn) {
-    document.querySelectorAll("main section").forEach(s => s.classList.add("hidden"));
-    document.getElementById("tab-" + id).classList.remove("hidden");
-    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
-    if (btn) btn.classList.add("active");
+        <div class="card-hdr"><h3>Recent Earnings</h3><button class="mini-btn" onclick="openQuickAdd()">+ Add</button></div>
+        ${rows.map(x => {
+          const r = x.cols;
+          return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[3])} (${esc(r[2])})</div><div class="tx-sub">${String(r[0]).slice(0,10)} • ${esc(r[5])}</div></div><div class="tx-right"><div class="tx-amt pos">+${inr(r[4])}</div></div></div>`;
+        }).join("")}
+      </div>`;
   }
-  function openAddModal() {
-    document.getElementById("modal-title").textContent = "Add Entry to Google Sheet";
-    document.getElementById("f-row").value = "";
-    document.getElementById("f-kind").disabled = false;
-    document.getElementById("f-date").value = new Date().toISOString().slice(0,10);
-    document.getElementById("f-amt").value = "";
-    document.getElementById("f-rem").value = "";
-    document.getElementById("addModal").classList.add("open");
-  }
-  function openEditEarning(rowNum) {
-    const item = (STATE.earningsWithRows || []).find(x => x.rowNumber === rowNum);
-    if (!item) return;
-    const cols = item.cols;
-    document.getElementById("modal-title").textContent = "Edit Earning (Row " + rowNum + ")";
-    document.getElementById("f-row").value = rowNum;
-    document.getElementById("f-kind").value = "addEarning";
-    document.getElementById("f-kind").disabled = true;
-    toggleKind();
-    document.getElementById("f-date").value = String(cols[0]).slice(0,10);
-    document.getElementById("f-person").value = cols[2];
-    document.getElementById("f-client").value = cols[3];
-    document.getElementById("f-amt").value = cols[4];
-    if (cols[5]) document.getElementById("f-bank").value = cols[5];
-    document.getElementById("f-rem").value = cols[7] || "";
-    document.getElementById("addModal").classList.add("open");
-  }
-  function closeModal() { document.getElementById("addModal").classList.remove("open"); }
-  function openSettings() { document.getElementById("s-url").value = getUrl(); document.getElementById("setModal").classList.add("open"); }
-  function toggleKind() {
-    const k = document.getElementById("f-kind").value;
-    document.getElementById("grp-client").classList.toggle("hidden", k === "addLenDen");
-    document.getElementById("grp-ld").classList.toggle("hidden", k !== "addLenDen");
-  }
-  function saveSettings() {
-    localStorage.setItem("cashbook_api_url", document.getElementById("s-url").value.trim());
-    document.getElementById("setModal").classList.remove("open");
-    loadData();
-  }
-  function filterInc(val, btn) {
-    incFilter = val;
-    document.querySelectorAll("#inc-chips .chip").forEach(c => c.classList.remove("active"));
-    btn.classList.add("active");
-    renderIncome();
-  }
+}
 
-  function render() {
-    const k = STATE.kpis;
-    const trueExp = Number(k.totalOutflows ?? k.totalExpenses ?? 0);
-    const totalInc = Number(k.totalIncome || 0);
-    const netSurplus = k.netSurplus !== undefined ? Number(k.netSurplus) : (totalInc - trueExp);
-    const surplusPct = totalInc > 0 ? Math.round((netSurplus / totalInc) * 100) : 0;
+function openModal(html) { document.getElementById("modalBody").innerHTML = html; document.getElementById("modalBg").classList.add("open"); }
+function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
 
-    document.getElementById("k-port").textContent = inr(Number(k.liquidSavings) + Number(k.activeFDs) + Number(k.ppfTotal) + Number(k.mfTotal));
-    document.getElementById("k-rport").textContent = inr(124120.16 + 450000 + Number(k.ppfTotal || 0));
-    document.getElementById("k-ruport").textContent = inr(26654.18 + 450000);
-    document.getElementById("k-inc").textContent = inr(totalInc);
-    document.getElementById("k-inc-sub").textContent = "44ADA Est: " + inr(totalInc * 0.5);
-    document.getElementById("k-exp").textContent = inr(trueExp);
-    const surplusEl = document.getElementById("k-surplus");
-    surplusEl.textContent = (netSurplus < 0 ? "-" : "") + inr(Math.abs(netSurplus));
-    surplusEl.className = "val " + (netSurplus >= 0 ? "green" : "red");
-    document.getElementById("k-surplus-sub").textContent = netSurplus >= 0 ? ("True Savings Rate: " + surplusPct + "%") : "Net Deficit";
-    document.getElementById("k-sav").textContent = inr(k.liquidSavings);
-    document.getElementById("k-conf").textContent = k.pendingConfirmations;
-    document.getElementById("conf-badge").textContent = k.pendingConfirmations + " Pending";
-    document.getElementById("nav-conf-badge").textContent = k.pendingConfirmations;
+function openConfirmModal(rowNumber, c) {
+  const bankOpts = (DATA.bankAccounts || []).map(b => `<option value="${b.rowNumber}">${esc(b.cols[0])} - ${esc(b.cols[1])}</option>`).join("");
+  const ccOpts = (DATA.creditCards || []).map(cc => `<option value="${cc.rowNumber}">${esc(cc.cols[0])} - ${esc(cc.cols[1])} (${esc(cc.cols[2])})</option>`).join("");
+  const ldOpts = (DATA.activeLenDen || []).map(l => `<option value="${l.rowNumber}">${esc(l.cols[0])}</option>`).join("");
+  openModal(`
+    <h3>Confirm Transaction</h3>
+    <div class="tx-sub" style="margin-bottom:10px">${esc(c[6])}</div>
+    <div class="fld"><label>Category / Action</label><select id="cType"><option>Expense</option><option>Income</option><option>CC Spend</option><option>CC Bill Pay</option><option>Len-Den Received</option><option>Len-Den Given</option><option>PPF / FD Transfer</option><option>Dismiss</option></select></div>
+    <div class="fld"><label>Amount (INR)</label><input id="cAmt" type="number" step="0.01" value="${Number(c[4])||0}" /></div>
+    <div class="fld"><label>Bank Account (auto-updates balance)</label><select id="cBank"><option value="">-- None --</option>${bankOpts}</select></div>
+    <div class="fld"><label>Credit Card (if CC Spend / Bill Pay)</label><select id="cCC"><option value="">-- None --</option>${ccOpts}</select></div>
+    <div class="fld"><label>Len-Den Party (if Len-Den)</label><select id="cLD"><option value="">-- None --</option>${ldOpts}</select></div>
+    <div class="fld"><label>Remarks</label><input id="cRem" value="${esc(c[7])}" /></div>
+    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="submitConfirm(${rowNumber}, '${esc(c[1])}')">Confirm & Apply</button></div>
+  `);
+}
 
-    const clients = [
-      { name:"Deccan.ai (Wise)", val:k.deccanTotal, color:"#38BDF8" },
-      { name:"Outlier (PayPal / Abhinov)", val:k.outlierTotal, color:"#10B981" },
-      { name:"Scaler AI Labs", val:k.scalerTotal, color:"#A78BFA" }
-    ];
-    const maxC = Math.max(1, k.totalIncome);
-    document.getElementById("client-bars").innerHTML = clients.map(c => {
-      const pct = Math.round((c.val / maxC) * 100);
-      return `<div class="bar-wrap"><div class="bar-top"><span>${c.name}</span><b>${inr(c.val)} (${pct}%)</b></div><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${c.color}"></div></div></div>`;
-    }).join("");
+function submitConfirm(rowNumber, person) {
+  postApi({
+    action: "confirmAndApply",
+    rowNumber, person,
+    targetType: document.getElementById("cType").value,
+    amount: Number(document.getElementById("cAmt").value),
+    bankRow: document.getElementById("cBank").value || null,
+    ccRow: document.getElementById("cCC").value || null,
+    lenDenRow: document.getElementById("cLD").value || null,
+    remarks: document.getElementById("cRem").value
+  });
+}
 
-    document.getElementById("home-recent").innerHTML = STATE.recentEarnings.slice(0,5).map(r =>
-      `<div class="tx-row"><div class="tx-left"><div class="avatar">${(r[2]||"R")[0]}</div><div><div class="tx-title">${r[3]}</div><div class="tx-sub">${r[0]} • ${r[2]} • ${r[5]}</div></div></div><div class="amt green">+${inr(r[4])}</div></div>`
-    ).join("");
+function openEditBank(rowNumber, label, bal) {
+  openModal(`<h3>Update ${label}</h3><div class="fld"><label>Current Balance (INR)</label><input id="bBal" type="number" step="0.01" value="${bal}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateBankBalance',rowNumber:${rowNumber},balance:document.getElementById('bBal').value})">Save Balance</button></div>`);
+}
 
-    renderIncome();
+function openEditCC(rowNumber, c) {
+  openModal(`<h3>Update ${esc(c[1])} (${esc(c[2])})</h3><div class="fld"><label>Available Limit</label><input id="ccAv" type="number" step="0.01" value="${c[4]}" /></div><div class="fld"><label>Utilized / Unbilled</label><input id="ccUs" type="number" step="0.01" value="${c[5]}" /></div><div class="fld"><label>Current Bill Due</label><input id="ccDu" type="number" step="0.01" value="${c[6]}" /></div><div class="fld"><label>Notes</label><input id="ccNt" value="${esc(c[7])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCreditCard',rowNumber:${rowNumber},available:document.getElementById('ccAv').value,utilized:document.getElementById('ccUs').value,due:document.getElementById('ccDu').value,notes:document.getElementById('ccNt').value})">Save Card</button></div>`);
+}
 
-    // Due / Settlement Split: Final Balance = (Received - Given + Manual Adjustment). > 0 Payable, < 0 Receivable
-    const ldItems = (STATE.lenDenSummary || []).map((item, idx) => {
-      const cols = Array.isArray(item) ? item : item.cols;
-      const rn = Array.isArray(item) ? (6 + idx) : item.rowNumber;
-      const ledgerNet = Number(cols[1] || 0) - Number(cols[2] || 0);
-      const finalBal = (cols.length >= 6 && cols[5] !== "" && cols[5] !== undefined) ? Number(cols[5]) : Number(cols[3] || ledgerNet);
-      return { name: cols[0], rec: cols[1], giv: cols[2], bal: finalBal, rowNumber: rn, note: cols[6] || cols[4] || "" };
-    }).filter(x => x.name && x.name !== "TOTAL LEN-DEN");
+function openEditLenDen(rowNumber, r) {
+  openModal(`<h3>Update ${esc(r[0])}</h3><div class="fld"><label>Total / Gross (INR)</label><input id="ldTot" type="number" step="0.01" value="${r[3]}" /></div><div class="fld"><label>Paid / Offset (INR)</label><input id="ldPaid" type="number" step="0.01" value="${r[4]}" /></div><div class="fld"><label>Notes</label><input id="ldNt" value="${esc(r[6])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateActiveLenDen',rowNumber:${rowNumber},total:document.getElementById('ldTot').value,paid:document.getElementById('ldPaid').value,notes:document.getElementById('ldNt').value})">Save Len-Den</button></div>`);
+}
 
-    const recs = ldItems.filter(x => x.bal < -0.5);
-    const pays = ldItems.filter(x => x.bal > 0.5);
-    document.getElementById("due-rec-tot").textContent = inr(recs.reduce((s,x)=>s+Math.abs(x.bal),0));
-    document.getElementById("due-pay-tot").textContent = inr(pays.reduce((s,x)=>s+x.bal,0));
-    document.getElementById("list-due-rec").innerHTML = recs.map(x =>
-      `<div class="tx-row"><div class="tx-left"><div class="avatar">${x.name[0]}</div><div><div class="tx-title">${x.name}</div><div class="tx-sub">Given: ${inr(x.giv)} | Returned: ${inr(x.rec)}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="amt green">${inr(Math.abs(x.bal))}</div><button class="mini-btn" onclick="openSettle(${x.rowNumber},'${x.name.replace(/'/g,"")}',${x.bal})">Edit</button></div></div>`
-    ).join("") || "<div class='sub'>All receivables settled!</div>";
-    document.getElementById("list-due-pay").innerHTML = pays.map(x =>
-      `<div class="tx-row"><div class="tx-left"><div class="avatar">${x.name[0]}</div><div><div class="tx-title">${x.name}</div><div class="tx-sub">Received: ${inr(x.rec)} | Returned: ${inr(x.giv)}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="amt red">${inr(x.bal)}</div><button class="mini-btn" onclick="openSettle(${x.rowNumber},'${x.name.replace(/'/g,"")}',${x.bal})">Edit</button></div></div>`
-    ).join("") || "<div class='sub'>All payables settled!</div>";
+function openQuickAdd() {
+  const today = new Date().toISOString().slice(0,10);
+  openModal(`<h3>Add Entry</h3><div class="fld"><label>Date</label><input id="qDt" type="date" value="${today}" /></div><div class="fld"><label>Owner</label><select id="qPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Client / Source</label><input id="qCli" placeholder="e.g. Outlier / Deccan / Bonus" /></div><div class="fld"><label>Amount (INR)</label><input id="qAmt" type="number" step="0.01" /></div><div class="fld"><label>Bank</label><input id="qBnk" value="SBI (41996631743)" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addEarning',date:document.getElementById('qDt').value,person:document.getElementById('qPer').value,client:document.getElementById('qCli').value,amount:document.getElementById('qAmt').value,bank:document.getElementById('qBnk').value})">Add Income</button></div>`);
+}
 
-    const trueRows = [], ccRows = [], assetRows = [];
-    let expSec = "";
-    (STATE.expensesSummary || []).forEach(r => {
-      const colA = String(r[0] || "").trim();
-      const colB = String(r[1] || "").trim();
-      const label = (colA + " " + colB).trim();
-      const val = Number(r[5]) || 0;
-      if (!label) return;
-      if (/section\s*a|true\s*(business\s*&\s*personal\s*)?expenses/i.test(label) && val === 0) { expSec = "A"; return; }
-      if (/section\s*b|credit\s*card\s*(bill\s*)?settlements/i.test(label) && val === 0) { expSec = "B"; return; }
-      if (/section\s*c|asset\s*(&|and)?\s*investment\s*transfers|asset\s*transfers/i.test(label) && val === 0) { expSec = "C"; return; }
-      if (/section\s*d|len-den\s*&?\s*team\s*pass-through/i.test(label) && val === 0) { expSec = "D"; return; }
-      if (/^(total|subtotal|category|all categories|grand total|particulars)/i.test(colA) || /^(total|subtotal|all categories|grand total)/i.test(colB) || val <= 0) return;
-
-      if (expSec === "A") trueRows.push(r);
-      else if (expSec === "B") ccRows.push(r);
-      else if (expSec === "C") assetRows.push(r);
-      else {
-        if (/credit\s*card|cc\s*bill|cc\s*repayment|cc\s*settlement|cred\b/i.test(label)) ccRows.push(r);
-        else if (/investment|asset\s*transfer|suryoday|fd\b|ppf|mutual\s*fund|\bmf\b/i.test(label)) assetRows.push(r);
-        else if (!/family\s*\/\s*friends|settlements\s*&\s*team|len-den|loan\s*emi/i.test(label)) trueRows.push(r);
-      }
-    });
-
-    const renderExpRows = (rows, cls) => rows.map(r =>
-      `<div class="tx-row"><div class="tx-left"><div class="avatar">₹</div><div><div class="tx-title">${r[1] || r[0]}</div><div class="tx-sub">${r[0]}</div></div></div><div class="amt ${cls}">-${inr(r[5])}</div></div>`
-    ).join("") || "<div class='sub'>No entries in this group.</div>";
-
-    const trueSum = trueRows.reduce((s, r) => s + (Number(r[5]) || 0), 0);
-    const ccSum = ccRows.reduce((s, r) => s + (Number(r[5]) || 0), 0);
-    const assetSum = assetRows.reduce((s, r) => s + (Number(r[5]) || 0), 0);
-
-    document.getElementById("exp-true-tot").textContent = inr(trueExp || trueSum);
-    document.getElementById("exp-cc-tot").textContent = inr(k.ccSettlements !== undefined ? k.ccSettlements : ccSum);
-    document.getElementById("exp-asset-tot").textContent = inr(k.assetTransfers !== undefined ? k.assetTransfers : assetSum);
-    document.getElementById("list-exp-true").innerHTML = renderExpRows(trueRows, "red");
-    document.getElementById("list-exp-cc").innerHTML = renderExpRows(ccRows, "amber");
-    document.getElementById("list-exp-asset").innerHTML = renderExpRows(assetRows, "accent");
-
-    const confList = (STATE.confirmationsWithRows && STATE.confirmationsWithRows.length) ? STATE.confirmationsWithRows : [];
-    document.getElementById("list-conf").innerHTML = confList.filter(x => x.cols[0] && !x.cols[8]).slice(0, 20).map(x => {
-      const r = x.cols, rn = x.rowNumber;
-      return `<div class="conf-card"><div style="display:flex;justify-content:space-between"><b>${r[5]}</b><span class="amt amber">${inr(r[4])}</span></div><div class="sub">${r[0]} • ${r[1]} • ${r[6]}</div><div class="conf-actions"><button class="mini-btn" onclick="quickResolve(${rn},'Rajeev Income')">Rajeev Income</button><button class="mini-btn" onclick="quickResolve(${rn},'Ruchi Income')">Ruchi Income</button><button class="mini-btn" onclick="quickResolve(${rn},'Personal Expense')">Personal</button><button class="mini-btn" onclick="quickResolve(${rn},'Settlement / Due')">Settlement</button><button class="mini-btn" onclick="customResolve(${rn},'${r[4]}')">Edit / Note</button></div></div>`;
-    }).join("") || "<div class='sub'>Connect Google Apps Script in ⚙️ to review &amp; confirm daily transactions live.</div>";
-
-    document.getElementById("sav-bank-tot").textContent = inr(k.liquidSavings);
-    document.getElementById("list-banks").innerHTML = STATE.savingsAccounts.map(r =>
-      `<div class="tx-row"><div class="tx-left"><div class="avatar">${(r[1]||"B").slice(0,2)}</div><div><div class="tx-title">${r[1]}</div><div class="tx-sub">${r[0]} • ${r[5]}</div></div></div><div class="amt accent">${inr(r[3])}</div></div>`
-    ).join("");
-
-    document.getElementById("sav-fd-tot").textContent = inr(k.activeFDs);
-    document.getElementById("list-fds").innerHTML = STATE.activeFDsList.map(r =>
-      `<div class="tx-row"><div class="tx-left"><div class="avatar">FD</div><div><div class="tx-title">${r[0]}</div><div class="tx-sub">${r[1]} • ${r[2]} • ${r[4]}</div></div></div><div class="amt amber">${inr(r[3])}</div></div>`
-    ).join("");
-  }
-
-  function renderIncome() {
-    const q = (document.getElementById("inc-search").value || "").toLowerCase();
-    const items = (STATE.earningsWithRows && STATE.earningsWithRows.length) ? STATE.earningsWithRows : STATE.recentEarnings.map((c,i)=>({rowNumber:0, cols:c}));
-    const list = items.filter(x => {
-      const text = x.cols.join(" ").toLowerCase();
-      return (incFilter === "ALL" || text.includes(incFilter.toLowerCase())) && (!q || text.includes(q));
-    });
-    document.getElementById("list-inc").innerHTML = list.map(x => {
-      const r = x.cols;
-      const editBtn = x.rowNumber ? `<button class="mini-btn" onclick="openEditEarning(${x.rowNumber})">Edit</button>` : "";
-      return `<div class="tx-row"><div class="tx-left"><div class="avatar">${(r[2]||"R")[0]}</div><div><div class="tx-title">${r[3]}</div><div class="tx-sub">${r[0]} • ${r[2]} • ${r[7]||r[5]}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="amt green">+${inr(r[4])}</div>${editBtn}</div></div>`;
-    }).join("") || "<div class='sub'>No matching entries.</div>";
-  }
-
-  async function loadData() {
-    render();
-    const url = getUrl();
-    if (!url) return;
-    document.getElementById("syncStatus").textContent = "Syncing live sheet...";
-    try {
-      const res = await fetch(url + "?action=summary");
-      const d = await res.json();
-      if (!d.ok) throw new Error(d.error);
-      STATE = d;
-      document.getElementById("statusDot").classList.add("live");
-      document.getElementById("syncStatus").textContent = "Live Synced • " + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-      render();
-    } catch (err) {
-      document.getElementById("syncStatus").textContent = "Sync error • Check ⚙️ URL";
-    }
-  }
-
-  async function openSettle(rowNum, name, curBal) {
-    const url = getUrl();
-    if (!url) { alert("Connect Apps Script URL in ⚙️ Settings first."); return; }
-    const val = prompt("Edit Final Balance for " + name + "\n(Enter 0 to mark Settled, +amount if We Owe Them, -amount if They Owe Us):", curBal);
-    if (val === null || val === "") return;
-    const rem = prompt("Remarks / Settlement Note for " + name + ":", Number(val) === 0 ? "Settled via App" : "Updated via App");
-    await fetch(url, { method:"POST", body:JSON.stringify({ action:"settlePerson", rowNumber:rowNum, finalBalance:Number(val), remarks: rem || "" }) });
-    loadData();
-  }
-  async function quickResolve(rowNum, label) {
-    const url = getUrl();
-    if (!url) return;
-    await fetch(url, { method:"POST", body:JSON.stringify({ action:"resolveConfirmation", rowNumber:rowNum, resolution:label }) });
-    loadData();
-  }
-  async function customResolve(rowNum, curAmt) {
-    const note = prompt("Enter confirmation note (e.g. Rajeev Business, Personal, Vikash Deposit):");
-    if (!note) return;
-    const amt = prompt("Confirm/Edit Amount (INR):", curAmt);
-    await fetch(getUrl(), { method:"POST", body:JSON.stringify({ action:"resolveConfirmation", rowNumber:rowNum, resolution:note, amount:amt }) });
-    loadData();
-  }
-  async function submitEntry() {
-    const url = getUrl();
-    if (!url) { alert("Connect Apps Script URL in ⚙️ Settings first."); return; }
-    const rowNum = document.getElementById("f-row").value;
-    const payload = {
-      action: rowNum ? "editEarning" : document.getElementById("f-kind").value,
-      rowNumber: rowNum,
-      date: document.getElementById("f-date").value,
-      person: document.getElementById("f-person").value,
-      client: document.getElementById("f-client").value,
-      counterparty: document.getElementById("f-cp").value,
-      type: document.getElementById("f-dir").value,
-      amount: document.getElementById("f-amt").value,
-      bank: document.getElementById("f-bank").value,
-      remarks: document.getElementById("f-rem").value
-    };
-    await fetch(url, { method:"POST", body:JSON.stringify(payload) });
-    closeModal();
-    loadData();
-  }
-  loadData();
+loadData();
 </script>
 </body>
 </html>
