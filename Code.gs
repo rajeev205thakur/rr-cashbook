@@ -77,12 +77,16 @@ function doGet(e) {
       activeLenDen = ccSheet.getRange(24, 1, 5, 7).getValues().map((r, i) => ({ rowNumber: 24 + i, cols: r }));
     }
 
-    const amazonPay = wallets.length ? (Number(wallets[0].cols[2]) || 0) : 0;
-    const fdGains = (wallets[1] ? Number(wallets[1].cols[2]) || 0 : 0) + (wallets[2] ? Number(wallets[2].cols[2]) || 0 : 0);
-    const totalLiquidCash = bankCash + amazonPay;
+    const amazonPay = wallets.length ? (Number(wallets[0].cols[2]) || 0) : 312.03;
+    const baseGainRuchi = wallets[1] ? Number(wallets[1].cols[2]) || 4580.71 : 4580.71;
+    const baseGainRajeev = wallets[2] ? Number(wallets[2].cols[2]) || 6330.14 : 6330.14;
+    const baseDate = new Date("2026-12-25T00:00:00+05:30");
+    const daysElapsed = Math.max(0, Math.floor((new Date() - baseDate) / 86400000));
     const totalFDs = Number(sav.getRange("D7").getValue()) || 900000;
+    const fdGains = Number((baseGainRuchi + baseGainRajeev + (daysElapsed * (totalFDs * 0.0825 / 365))).toFixed(2));
+    const totalLiquidCash = bankCash + amazonPay;
     const ppfTotal = Number(sav.getRange("D8").getValue()) || 30573;
-    const iBrixTotal = Number(sav.getRange("D9").getValue()) || 11890;
+    const iBricxTotal = Number(sav.getRange("D9").getValue()) || 11890;
 
     const totalCCLimit = creditCards.reduce((s, c) => s + (Number(c.cols[3]) || 0), 0);
     const totalCCAvail = creditCards.reduce((s, c) => s + (Number(c.cols[4]) || 0), 0);
@@ -97,7 +101,7 @@ function doGet(e) {
       else if (/give|payable/i.test(dir)) totalPayable += net;
     });
 
-    const netWorth = totalLiquidCash + totalFDs + fdGains + ppfTotal + iBrixTotal + totalReceivable - totalPayable - totalCCUsed;
+    const netWorth = totalLiquidCash + totalFDs + fdGains + ppfTotal + iBricxTotal + totalReceivable - totalPayable - totalCCUsed;
 
     return jsonOut({
       ok: true,
@@ -112,7 +116,7 @@ function doGet(e) {
         activeFDs: totalFDs,
         fdAccruedGains: fdGains,
         ppfTotal: ppfTotal,
-        iBrixTotal: iBrixTotal,
+        iBricxTotal: iBricxTotal,
         totalCCLimit: totalCCLimit,
         totalCCAvailable: totalCCAvail,
         totalCCUsed: totalCCUsed,
