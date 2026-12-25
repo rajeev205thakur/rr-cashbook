@@ -12,22 +12,22 @@ function doGet(e) {
   if (action === "summary") {
     const earn = ss.getSheetByName("Earnings (FY 26-27)");
     const exp = ss.getSheetByName("Expenses & Outflows (FY 26-27)");
+    const expMaster = ss.getSheetByName("Backend: Master Expenses (FY 26-27)");
     const conf = ss.getSheetByName("Needs Confirmation");
     const ld = ss.getSheetByName("Personal Len-Den");
     const sav = ss.getSheetByName("Savings & Investments");
     const ccSheet = ss.getSheetByName("Credit Cards & EMIs");
+    const monSheet = ss.getSheetByName("Monthly Breakdown (FY 26-27)");
 
     const earnLast = Math.max(6, earn.getLastRow());
-    const earnRows = earn.getRange(6, 1, Math.max(1, Math.min(40, earnLast - 5)), 8).getValues()
-      .map((r, i) => ({ rowNumber: 6 + i, cols: r })).reverse();
+    const earnRows = earn.getRange(6, 1, Math.max(1, Math.min(80, earnLast - 5)), 9).getValues()
+      .map((r, i) => ({ rowNumber: 6 + i, cols: r })).filter(x => x.cols[0]).reverse();
 
     const expLast = Math.max(5, exp.getLastRow());
     const expAll = exp.getRange(1, 1, expLast, 6).getValues();
     const expSummaryRows = exp.getRange(5, 1, Math.max(1, expLast - 4), 6).getValues();
 
-    let trueExpenses = null, ccSettlements = null, assetTransfers = null;
-    let sumTrue = 0, sumCC = 0, sumAsset = 0, currentSection = "";
-
+    let trueExpenses = null, sumTrue = 0, currentSection = "";
     for (let i = 0; i < expAll.length; i++) {
       const colA = String(expAll[i][0] || "").trim();
       const colB = String(expAll[i][1] || "").trim();
@@ -35,21 +35,25 @@ function doGet(e) {
       const valF = Number(expAll[i][5]) || 0;
       if (!label) continue;
       if (/section\s*a|true\s*(business\s*&\s*personal\s*)?expenses/i.test(label) && valF === 0) { currentSection = "A"; continue; }
-      if (/section\s*b|credit\s*card\s*(bill\s*)?settlements/i.test(label) && valF === 0) { currentSection = "B"; continue; }
-      if (/section\s*c|asset\s*(&|and)?\s*investment\s*transfers|asset\s*transfers/i.test(label) && valF === 0) { currentSection = "C"; continue; }
-      if (/section\s*d|len-den\s*&?\s*team\s*pass-through/i.test(label) && valF === 0) { currentSection = "D"; continue; }
+      if (/section\s*[bcd]/i.test(label) && valF === 0) { currentSection = "OTHER"; continue; }
       if (/^(total|subtotal)/i.test(colA) || /^(total|subtotal)/i.test(colB) || /section\s*[abcd]\s*total/i.test(label)) {
-        if (/true\s*exp|section\s*a/i.test(label) && valF > 0) { trueExpenses = valF; continue; }
-        if (/credit\s*card|cc\s*settlement|section\s*b/i.test(label) && valF > 0) { ccSettlements = valF; continue; }
-        if (/asset\s*transfer|investment|section\s*c/i.test(label) && valF > 0) { assetTransfers = valF; continue; }
+        if (/true\s*exp|section\s*a/i.test(label) && valF > 0) { trueExpenses = valF; break; }
         continue;
       }
-      if (/^(category|all categories|grand total|total outflows|particulars)/i.test(colA) || /^(all categories|grand total)/i.test(colB)) continue;
-      if (i >= 4 && valF > 0) {
-        if (currentSection === "A") sumTrue += valF;
-        else if (currentSection === "B") sumCC += valF;
-        else if (currentSection === "C") sumAsset += valF;
-      }
+      if (i >= 4 && valF > 0 && currentSection === "A") sumTrue += valF;
+    }
+
+    let recentExpenses = [];
+    if (expMaster) {
+      const emLast = Math.max(2, expMaster.getLastRow());
+      recentExpenses = expMaster.getRange(Math.max(2, emLast - 59), 1, Math.min(60, emLast - 1), 8).getValues()
+        .map((r, i) => ({ rowNumber: Math.max(2, emLast - 59) + i, cols: r })).filter(x => x.cols[0]).reverse();
+    }
+
+    let monthlyRows = [];
+    if (monSheet) {
+      const mLast = Math.min(20, monSheet.getLastRow());
+      monthlyRows = monSheet.getRange(4, 1, Math.max(1, mLast - 3), 8).getValues().filter(r => r[0]);
     }
 
     const totalIncome = Number(earn.getRange("C3").getValue()) || 0;
@@ -58,12 +62,16 @@ function doGet(e) {
     const netSurplus = totalIncome - finalTrueExpenses;
 
     const confLast = Math.max(5, conf.getLastRow());
-    const confRows = conf.getRange(5, 1, Math.max(1, Math.min(80, confLast - 4)), 9).getValues()
+    const confRows = conf.getRange(5, 1, Math.max(1, Math.min(100, confLast - 4)), 9).getValues()
       .map((r, i) => ({ rowNumber: 5 + i, cols: r }));
     const pendingItems = confRows.filter(x => {
       const st = String(x.cols[8] || "").trim();
-      return x.cols[0] && (!st || /pending|confirm/i.test(st));
+      return x.cols[0] && /^pending$/i.test(st);
     });
+
+    const ldLast = Math.max(20, ld.getLastRow());
+    const ldLedger = ld.getRange(Math.max(20, ldLast - 49), 1, Math.min(50, ldLast - 19), 10).getValues()
+      .map((r, i) => ({ rowNumber: Math.max(20, ldLast - 49) + i, cols: r })).filter(x => x.cols[0]).reverse();
 
     const bankAccounts = sav.getRange(16, 1, 5, 7).getValues().map((r, i) => ({ rowNumber: 16 + i, cols: r }));
     const activeFDs = sav.getRange(24, 1, 10, 7).getValues().map((r, i) => ({ rowNumber: 24 + i, cols: r }));
@@ -72,19 +80,20 @@ function doGet(e) {
     let creditCards = [], wallets = [], commitments = [], activeLenDen = [];
     if (ccSheet) {
       creditCards = ccSheet.getRange(3, 1, 6, 8).getValues().map((r, i) => ({ rowNumber: 3 + i, cols: r }));
-      wallets = ccSheet.getRange(12, 1, 3, 5).getValues().map((r, i) => ({ rowNumber: 12 + i, cols: r }));
+      wallets = ccSheet.getRange(12, 1, 4, 5).getValues().map((r, i) => ({ rowNumber: 12 + i, cols: r }));
       commitments = ccSheet.getRange(18, 1, 3, 7).getValues().map((r, i) => ({ rowNumber: 18 + i, cols: r }));
       activeLenDen = ccSheet.getRange(24, 1, 5, 7).getValues().map((r, i) => ({ rowNumber: 24 + i, cols: r }));
     }
 
-    const amazonPay = wallets.length ? (Number(wallets[0].cols[2]) || 0) : 312.03;
+    const ruchiAmazon = wallets[0] ? (Number(wallets[0].cols[2]) || 0) : 312.03;
+    const rajeevAmazon = wallets[3] ? (Number(wallets[3].cols[2]) || 0) : 0;
     const baseGainRuchi = wallets[1] ? Number(wallets[1].cols[2]) || 4580.71 : 4580.71;
     const baseGainRajeev = wallets[2] ? Number(wallets[2].cols[2]) || 6330.14 : 6330.14;
     const baseDate = new Date("2026-12-25T00:00:00+05:30");
     const daysElapsed = Math.max(0, Math.floor((new Date() - baseDate) / 86400000));
     const totalFDs = Number(sav.getRange("D7").getValue()) || 900000;
     const fdGains = Number((baseGainRuchi + baseGainRajeev + (daysElapsed * (totalFDs * 0.0825 / 365))).toFixed(2));
-    const totalLiquidCash = bankCash + amazonPay;
+    const totalLiquidCash = bankCash + ruchiAmazon + rajeevAmazon;
     const ppfTotal = Number(sav.getRange("D8").getValue()) || 30573;
     const iBricxTotal = Number(sav.getRange("D9").getValue()) || 11890;
 
@@ -107,9 +116,12 @@ function doGet(e) {
       ok: true,
       updatedAt: new Date().toISOString(),
       kpis: {
-        rajeevIncome: earn.getRange("E3").getValue(),
-        ruchiIncome: earn.getRange("G3").getValue(),
+        rajeevIncome: Number(earn.getRange("E3").getValue()) || 0,
+        ruchiIncome: Number(earn.getRange("G3").getValue()) || 0,
         totalIncome: totalIncome,
+        deccanTotal: Number(earn.getRange("I3").getValue()) || 0,
+        outlierTotal: Number(earn.getRange("C4").getValue()) || 0,
+        scalerTotal: Number(earn.getRange("E4").getValue()) || 0,
         totalExpenses: finalTrueExpenses,
         netSurplus: netSurplus,
         liquidSavings: totalLiquidCash,
@@ -132,9 +144,12 @@ function doGet(e) {
       wallets: wallets,
       commitments: commitments,
       activeLenDen: activeLenDen,
+      lenDenWithRows: ldLedger,
       pendingItems: pendingItems,
-      recentEarnings: earnRows.map(x => x.cols),
-      earningsWithRows: earnRows
+      earningsWithRows: earnRows,
+      expensesSummary: expSummaryRows,
+      recentExpenses: recentExpenses,
+      monthlyBreakdown: monthlyRows
     });
   }
   return jsonOut({ ok: false, error: "Unknown action" });
@@ -148,24 +163,45 @@ function doPost(e) {
   if (action === "ingestWebhook") {
     return ingestToPendingOnly(ss, body.person || "Rajeev", body.source || "Mobile SMS/App", String(body.text || ""));
   }
-
-  if (action === "confirmAndApply") {
-    return handleConfirmAndApply(ss, body);
-  }
+  if (action === "confirmAndApply") return handleConfirmAndApply(ss, body);
 
   if (action === "updateBankBalance") {
     const sav = ss.getSheetByName("Savings & Investments");
     const r = Number(body.rowNumber);
-    const bal = Number(body.balance);
-    sav.getRange(r, 4).setValue(bal);
+    sav.getRange(r, 4).setValue(Number(body.balance));
     sav.getRange(r, 5).setValue(Utilities.formatDate(new Date(), "Asia/Kolkata", "dd-MMM-yyyy"));
     recalcLiquidSummary(sav);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "updateWalletBalance") {
+    const cc = ss.getSheetByName("Credit Cards & EMIs");
+    const r = Number(body.rowNumber);
+    const bal = Number(body.balance);
+    cc.getRange(r, 3).setValue(bal);
+    cc.getRange(r, 4).setValue(bal);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "updateInvestment") {
+    const sav = ss.getSheetByName("Savings & Investments");
+    if (body.ppf !== undefined) {
+      sav.getRange("B8").setValue(Number(body.ppf));
+      sav.getRange("D8").setValue(Number(body.ppf));
+      sav.getRange("C37").setValue(Number(body.ppf));
+    }
+    if (body.iBricx !== undefined) {
+      sav.getRange("B9").setValue(Number(body.iBricx));
+      sav.getRange("D9").setValue(Number(body.iBricx));
+      sav.getRange("C38").setValue(Number(body.iBricx));
+    }
     return jsonOut({ ok: true });
   }
 
   if (action === "updateCreditCard") {
     const cc = ss.getSheetByName("Credit Cards & EMIs");
     const r = Number(body.rowNumber);
+    if (body.limit !== undefined) cc.getRange(r, 4).setValue(Number(body.limit));
     if (body.available !== undefined) cc.getRange(r, 5).setValue(Number(body.available));
     if (body.utilized !== undefined) cc.getRange(r, 6).setValue(Number(body.utilized));
     if (body.due !== undefined) cc.getRange(r, 7).setValue(Number(body.due));
@@ -189,14 +225,42 @@ function doPost(e) {
   if (action === "addEarning") {
     const sh = ss.getSheetByName("Earnings (FY 26-27)");
     const dt = body.date;
-    sh.appendRow([dt, dt.slice(0, 7), body.person, body.client, Number(body.amount), body.bank, body.itrHead || "Business / Profession (44ADA)", body.remarks || "Mobile App Entry", "Mobile App"]);
+    sh.appendRow([dt, dt.slice(0, 7), body.person, body.client, Number(body.amount), body.bank, body.category || "Business / Profession (44ADA)", body.remarks || "App Entry", "Mobile App"]);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "editEarning") {
+    const sh = ss.getSheetByName("Earnings (FY 26-27)");
+    const r = Number(body.rowNumber);
+    if (body.date) { sh.getRange(r, 1).setValue(body.date); sh.getRange(r, 2).setValue(body.date.slice(0, 7)); }
+    if (body.person) sh.getRange(r, 3).setValue(body.person);
+    if (body.client) sh.getRange(r, 4).setValue(body.client);
+    if (body.amount !== undefined) sh.getRange(r, 5).setValue(Number(body.amount));
+    if (body.bank) sh.getRange(r, 6).setValue(body.bank);
+    if (body.remarks !== undefined) sh.getRange(r, 8).setValue(body.remarks);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "addExpense") {
+    const sh = ss.getSheetByName("Backend: Master Expenses (FY 26-27)");
+    if (sh) sh.appendRow([body.date, body.person, body.category || "Personal Expense", body.merchant || "Expense", Number(body.amount), body.bank || "Bank / UPI", body.remarks || "App Entry", "Confirmed"]);
     return jsonOut({ ok: true });
   }
 
   if (action === "addLenDen") {
     const sh = ss.getSheetByName("Personal Len-Den");
     const amt = Number(body.amount);
-    sh.appendRow([body.date, body.person, body.bank, body.counterparty, body.type === "Received" ? "Received (In)" : "Given (Out)", body.type === "Received" ? amt : 0, body.type === "Given" ? amt : 0, body.remarks || "Mobile App Entry", "Due / Settlement", body.remarks || ""]);
+    const isRec = body.type === "Received";
+    sh.appendRow([body.date, body.person, body.bank || "Bank", body.counterparty, isRec ? "Received (In)" : "Given (Out)", isRec ? amt : 0, isRec ? 0 : amt, body.remarks || "App Entry", "Active", body.remarks || ""]);
+    if (body.lenDenRow) {
+      const cc = ss.getSheetByName("Credit Cards & EMIs");
+      const lr = Number(body.lenDenRow);
+      const total = Number(cc.getRange(lr, 4).getValue()) || 0;
+      const paid = Number(cc.getRange(lr, 5).getValue()) || 0;
+      const newPaid = paid + amt;
+      cc.getRange(lr, 5).setValue(newPaid);
+      cc.getRange(lr, 6).setValue(Math.max(0, total - newPaid));
+    }
     return jsonOut({ ok: true });
   }
 
@@ -240,12 +304,14 @@ function handleConfirmAndApply(ss, body) {
   if (targetType === "Dismiss") return jsonOut({ ok: true, dismissed: true });
 
   if (targetType === "Income") {
-    const earn = ss.getSheetByName("Earnings (FY 26-27)");
-    earn.appendRow([dt, dt.slice(0, 7), person, body.counterparty || "Confirmed Income", amt, body.accountLabel || "Bank", "Business / Profession (44ADA)", remarks, "App Confirmed"]);
+    ss.getSheetByName("Earnings (FY 26-27)").appendRow([dt, dt.slice(0, 7), person, body.counterparty || "Confirmed Income", amt, body.accountLabel || "Bank", body.category || "Business / Profession (44ADA)", remarks, "App Confirmed"]);
+  } else if (targetType === "Expense" || targetType === "CC Spend") {
+    const expM = ss.getSheetByName("Backend: Master Expenses (FY 26-27)");
+    if (expM) expM.appendRow([dt, person, body.category || "Personal Expense", body.counterparty || remarks, amt, body.accountLabel || "Bank / CC", remarks, "Confirmed"]);
   } else if (targetType === "Len-Den Received" || targetType === "Len-Den Given") {
     const ld = ss.getSheetByName("Personal Len-Den");
     const isRec = targetType === "Len-Den Received";
-    ld.appendRow([dt, person, body.accountLabel || "Bank", body.counterparty || "Len-Den", isRec ? "Received (In)" : "Given (Out)", isRec ? amt : 0, isRec ? 0 : amt, remarks, "Confirmed", remarks]);
+    ld.appendRow([dt, person, body.accountLabel || "Bank", body.counterparty || "Dues", isRec ? "Received (In)" : "Given (Out)", isRec ? amt : 0, isRec ? 0 : amt, remarks, "Confirmed", remarks]);
     if (body.lenDenRow) {
       const cc = ss.getSheetByName("Credit Cards & EMIs");
       const lr = Number(body.lenDenRow);

@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon-192.png" />
-  <title>R&R Cashbook — Portfolio & Daily Ledger</title>
+  <title>R&R Cashbook — FY 26-27 Portfolio & Ledger</title>
   <style>
     :root {
       --bg:#05070B; --shell:#0F172A; --card:#162032; --card2:#1E293B; --border:rgba(148,163,184,0.14);
@@ -62,6 +62,7 @@
     nav.bottom { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:440px; z-index:30; background:rgba(15,23,42,0.96); backdrop-filter:blur(14px); border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(5,1fr); padding:6px 4px 10px; }
     .nav-btn { background:none; border:none; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; font-weight:600; cursor:pointer; position:relative; }
     .nav-btn.active { color:var(--accent); }
+    .nav-btn.center-btn { color:var(--gold); }
     .nav-badge { position:absolute; top:-2px; right:10px; background:var(--red); color:#fff; font-size:9px; font-weight:700; padding:1px 5px; border-radius:99px; }
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:50; display:none; align-items:flex-end; justify-content:center; }
     .modal-bg.open { display:flex; }
@@ -90,7 +91,7 @@
       </div>
     </div>
     <div class="hdr-actions">
-      <button class="icon-btn" onclick="openQuickAdd()" title="Add Entry">＋</button>
+      <button class="icon-btn" onclick="openQuickAdd()" title="Add Transaction">＋</button>
       <button class="icon-btn" onclick="loadData()" title="Refresh">↻</button>
     </div>
   </header>
@@ -99,10 +100,10 @@
 
   <nav class="bottom">
     <button class="nav-btn active" onclick="setTab('portfolio',this)"><span>📊</span><span>Portfolio</span></button>
-    <button class="nav-btn" onclick="setTab('pending',this)"><span>🔔</span><span>Pending</span><span class="nav-badge" id="pendBadge" style="display:none">0</span></button>
     <button class="nav-btn" onclick="setTab('cards',this)"><span>💳</span><span>Cards</span></button>
-    <button class="nav-btn" onclick="setTab('dues',this)"><span>🤝</span><span>Dues</span></button>
+    <button class="nav-btn center-btn" onclick="setTab('pending',this)"><span>🔔</span><span>Pending</span><span class="nav-badge" id="pendBadge" style="display:none">0</span></button>
     <button class="nav-btn" onclick="setTab('ledger',this)"><span>📒</span><span>Ledger</span></button>
+    <button class="nav-btn" onclick="setTab('dues',this)"><span>🤝</span><span>Dues</span></button>
   </nav>
 </div>
 
@@ -117,8 +118,8 @@ let API_URL = localStorage.getItem("rr_api_url") || DEFAULT_API_URL;
 let DATA = null;
 let TAB = "portfolio";
 let OWNER_FILTER = "All";
+let LEDGER_VIEW = "monthly";
 
-// Verified 25-Dec-2026 baseline (auto-used only if Apps Script hasn't been re-deployed with new Code.gs yet)
 const BASELINE = {
   bankAccounts: [
     { rowNumber: 16, cols: ["Rajeev","SBI (41996631743)","SBIN0030184",122940.16,"25-Dec-2026","Active (Primary)","Primary account; PPF Rs.2,000 debits 5th"] },
@@ -138,7 +139,8 @@ const BASELINE = {
   wallets: [
     { rowNumber: 12, cols: ["Ruchi","Amazon Pay Wallet",312.03,312.03,"Active Wallet"] },
     { rowNumber: 13, cols: ["Ruchi","Suryoday FD Gains",4580.71,450000,"8.25% p.a. 5Y (6 FDs)"] },
-    { rowNumber: 14, cols: ["Rajeev","Suryoday FD Interest",6330.14,450000,"8.25% p.a. 5Y (4 FDs)"] }
+    { rowNumber: 14, cols: ["Rajeev","Suryoday FD Interest",6330.14,450000,"8.25% p.a. 5Y (4 FDs)"] },
+    { rowNumber: 15, cols: ["Rajeev","Amazon Pay Wallet",0,0,"Active Wallet"] }
   ],
   activeFDsList: [
     { cols: ["263005988517","Rajeev","11-Sep-2026",150000,"8.25%","Active (11-Sep-2031)","RuPay CC Lien"] },
@@ -171,24 +173,22 @@ const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&l
 
 function computeLiveFdGain() {
   const days = Math.max(0, Math.floor((Date.now() - new Date("2026-12-25T00:00:00+05:30").getTime()) / 86400000));
-  const daily = (900000 * 0.0825) / 365;
-  return Number((10910.85 + days * daily).toFixed(2));
+  return Number((10910.85 + days * ((900000 * 0.0825) / 365)).toFixed(2));
 }
 
 function hydrateData(raw) {
   const hasNewBackend = Array.isArray(raw.creditCards) && raw.creditCards.length > 0;
   const d = Object.assign({}, raw);
-  d.isBaselineFallback = !hasNewBackend;
   d.bankAccounts = (Array.isArray(raw.bankAccounts) && raw.bankAccounts.length && raw.bankAccounts[0].cols) ? raw.bankAccounts : BASELINE.bankAccounts;
   d.creditCards = hasNewBackend ? raw.creditCards : BASELINE.creditCards;
-  d.wallets = (Array.isArray(raw.wallets) && raw.wallets.length) ? raw.wallets : BASELINE.wallets;
+  d.wallets = (Array.isArray(raw.wallets) && raw.wallets.length >= 4) ? raw.wallets : BASELINE.wallets;
   d.activeFDsList = (Array.isArray(raw.activeFDsList) && raw.activeFDsList.length && raw.activeFDsList[0].cols) ? raw.activeFDsList : BASELINE.activeFDsList;
   d.commitments = (Array.isArray(raw.commitments) && raw.commitments.length) ? raw.commitments : BASELINE.commitments;
   d.activeDues = (Array.isArray(raw.activeLenDen) && raw.activeLenDen.length) ? raw.activeLenDen : BASELINE.activeDues;
-  d.pendingItems = Array.isArray(raw.pendingItems) ? raw.pendingItems : (Array.isArray(raw.confirmationsWithRows) ? raw.confirmationsWithRows.filter(x => x.cols && x.cols[0] && !/confirmed|dismiss/i.test(String(x.cols[8]||""))) : []);
+  d.pendingItems = Array.isArray(raw.pendingItems) ? raw.pendingItems : [];
 
   const bankCash = d.bankAccounts.reduce((s, r) => s + (Number(String(r.cols[3]).replace(/[^\d.-]/g,"")) || 0), 0);
-  const amazonPay = Number(d.wallets[0]?.cols?.[2]) || 312.03;
+  const walletCash = d.wallets.filter(w => /amazon/i.test(String(w.cols[1]))).reduce((s, w) => s + (Number(w.cols[2]) || 0), 0);
   const fdGains = (raw.kpis?.fdAccruedGains > 0) ? raw.kpis.fdAccruedGains : computeLiveFdGain();
   const ppfTotal = Number(raw.kpis?.ppfTotal) || 30573;
   const iBricxTotal = Number(raw.kpis?.iBricxTotal) || 11890;
@@ -202,7 +202,7 @@ function hydrateData(raw) {
     const net = Number(x.cols[5]) || 0;
     if (/receive/i.test(String(x.cols[2]))) totalReceivable += net; else totalPayable += net;
   });
-  const liquidSavings = bankCash + amazonPay;
+  const liquidSavings = bankCash + walletCash;
   const netWorth = liquidSavings + totalFDs + fdGains + ppfTotal + iBricxTotal + totalReceivable - totalPayable - totalCCUsed;
 
   d.kpis = Object.assign({}, raw.kpis || {}, {
@@ -265,15 +265,16 @@ function matchOwner(rowOwner) {
 
 function render() {
   const el = document.getElementById("content");
-  if (!DATA) { el.innerHTML = `<div class="card">Loading portfolio...</div>`; return; }
+  if (!DATA) { el.innerHTML = `<div class="card">Loading FY 26-27 portfolio...</div>`; return; }
   const k = DATA.kpis;
 
   if (TAB === "portfolio") {
     const ppfAnnualEst = Math.round(k.ppfTotal * 0.071);
     const iBricxGain = k.iBricxTotal - 10800;
+    const netSurplus = (k.totalIncome || 0) - (k.totalExpenses || 0);
     el.innerHTML = `
       <div class="hero">
-        <div class="hero-top"><span class="hero-lbl">Estimated Net Worth</span><span class="badge">LIVE PORTFOLIO</span></div>
+        <div class="hero-top"><span class="hero-lbl">Net Worth (FY 26-27)</span><span class="badge">LIVE PORTFOLIO</span></div>
         <div class="hero-val">${inr(k.netWorth)}</div>
         <div class="hero-split">
           <div><div class="hero-sub">Bank + Wallet Cash</div><div class="hero-num">${inr(k.liquidSavings)}</div></div>
@@ -282,6 +283,16 @@ function render() {
       </div>
 
       <div class="kpi-grid">
+        <div class="kpi" onclick="openIncomeBreakdown()">
+          <div class="lbl">FY 26-27 Income ›</div>
+          <div class="val pos">${inr(k.totalIncome)}</div>
+          <div class="sub">Rajeev ${inr(k.rajeevIncome)} • Ruchi ${inr(k.ruchiIncome)}</div>
+        </div>
+        <div class="kpi" onclick="openExpenseBreakdown()">
+          <div class="lbl">FY 26-27 Expenses ›</div>
+          <div class="val neg">${inr(k.totalExpenses)}</div>
+          <div class="sub">Net Surplus ${inr(netSurplus)}</div>
+        </div>
         <div class="kpi" onclick="openFDModal()">
           <div class="lbl">Suryoday FDs (10) ›</div>
           <div class="val pos">${inr(k.activeFDs)}</div>
@@ -292,12 +303,12 @@ function render() {
           <div class="val">${inr(k.ppfTotal + k.iBricxTotal)}</div>
           <div class="sub">PPF ~+${inr(ppfAnnualEst)}/yr • iBricx +${inr(iBricxGain)}</div>
         </div>
-        <div class="kpi" onclick="document.querySelectorAll('.nav-btn')[3].click()">
-          <div class="lbl">Receivables (To Receive) ›</div>
+        <div class="kpi" onclick="document.querySelectorAll('.nav-btn')[4].click()">
+          <div class="lbl">Receivables ›</div>
           <div class="val pos">${inr(k.totalReceivable)}</div>
           <div class="sub">Prachi, Sakshi, Harish, Saurabh</div>
         </div>
-        <div class="kpi" onclick="document.querySelectorAll('.nav-btn')[2].click()">
+        <div class="kpi" onclick="document.querySelectorAll('.nav-btn')[1].click()">
           <div class="lbl">CC Due / Payable ›</div>
           <div class="val neg">${inr(k.totalCCDue + k.totalPayable)}</div>
           <div class="sub">CC ${inr(k.totalCCDue)} • Vikash ${inr(k.totalPayable)}</div>
@@ -311,33 +322,7 @@ function render() {
           return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[1])} (${esc(r[0])})</div><div class="tx-sub">${esc(r[3])} • ${esc(r[4])}</div></div><div class="tx-right"><div class="tx-amt warn">${inr(r[2])}</div><div class="tx-sub">${esc(r[5])}</div></div></div>`;
         }).join("")}
       </div>
-
-      <div class="card">
-        <div class="card-hdr"><h3>Evening Review Status</h3><button class="mini-btn" onclick="document.querySelectorAll('.nav-btn')[1].click()">Open Pending</button></div>
-        <div class="tx-sub">All SMS / CRED / UPI alerts are captured silently into <b>Pending</b> and wait for your daily 7:30–8:00 PM confirmation (<b>${k.pendingConfirmations} pending</b>).</div>
-      </div>
     `;
-  }
-
-  else if (TAB === "pending") {
-    const items = DATA.pendingItems.filter(x => matchOwner(x.cols[1]));
-    el.innerHTML = ownerChips() + `
-      <div class="card">
-        <div class="card-hdr"><h3>Pending Verification (${items.length})</h3><span class="badge">Evening 7:45 PM</span></div>
-        ${items.length === 0 ? `<div class="tx-sub">All caught up! Zero pending transactions.</div>` : items.map(x => {
-          const c = x.cols;
-          return `<div class="tx-row">
-            <div class="tx-left">
-              <div class="tx-title">${esc(c[1])} • ${esc(c[2])} (${esc(c[3])})</div>
-              <div class="tx-sub">${String(c[0]).slice(0,10)} • ${esc(c[6])}</div>
-            </div>
-            <div class="tx-right">
-              <div class="tx-amt ${/credit/i.test(c[3])?'pos':'neg'}">${inr(c[4])}</div>
-              <button class="mini-btn" onclick='openConfirmModal(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>Confirm</button>
-            </div>
-          </div>`;
-        }).join("")}
-      </div>`;
   }
 
   else if (TAB === "cards") {
@@ -367,26 +352,93 @@ function render() {
           const b = x.cols;
           const bal = Number(String(b[3]).replace(/[^\d.-]/g,"")) || 0;
           return `<div class="tx-row clickable" onclick='openBankDetail(${x.rowNumber}, ${JSON.stringify(b).replace(/'/g,"&#39;")})'>
-            <div class="tx-left"><div class="tx-title">${esc(b[0])} • ${esc(b[1])}</div><div class="tx-sub">${esc(b[5])} • ${esc(b[4])} • Tap for details ›</div></div>
+            <div class="tx-left"><div class="tx-title">${esc(b[0])} • ${esc(b[1])}</div><div class="tx-sub">${esc(b[5])} • ${esc(b[4])} • Tap to edit ›</div></div>
             <div class="tx-right"><div class="tx-amt pos">${inr(bal)}</div></div>
           </div>`;
         }).join("")}
-        ${wallets.map(w => `<div class="tx-row clickable" onclick='openWalletDetail(${JSON.stringify(w.cols).replace(/'/g,"&#39;")})'>
-          <div class="tx-left"><div class="tx-title">${esc(w.cols[0])} • ${esc(w.cols[1])}</div><div class="tx-sub">${esc(w.cols[4])} • Tap for details ›</div></div>
+        ${wallets.map(w => `<div class="tx-row clickable" onclick='openWalletDetail(${w.rowNumber}, ${JSON.stringify(w.cols).replace(/'/g,"&#39;")})'>
+          <div class="tx-left"><div class="tx-title">${esc(w.cols[0])} • ${esc(w.cols[1])}</div><div class="tx-sub">${esc(w.cols[4])} • Tap to edit ›</div></div>
           <div class="tx-right"><div class="tx-amt pos">${inr(w.cols[2])}</div></div>
         </div>`).join("")}
       </div>`;
   }
 
+  else if (TAB === "pending") {
+    const items = DATA.pendingItems.filter(x => matchOwner(x.cols[1]));
+    el.innerHTML = ownerChips() + `
+      <div class="card">
+        <div class="card-hdr"><h3>Pending Verification (${items.length})</h3><span class="badge">Daily 7:45 PM</span></div>
+        ${items.length === 0 ? `<div class="tx-sub">All caught up! Old items archived for ITR. Any new SMS / CRED / UPI alert from today will appear here for your 7:45 PM confirmation.</div>` : items.map(x => {
+          const c = x.cols;
+          return `<div class="tx-row">
+            <div class="tx-left">
+              <div class="tx-title">${esc(c[1])} • ${esc(c[2])} (${esc(c[3])})</div>
+              <div class="tx-sub">${String(c[0]).slice(0,10)} • ${esc(c[6])}</div>
+            </div>
+            <div class="tx-right">
+              <div class="tx-amt ${/credit/i.test(c[3])?'pos':'neg'}">${inr(c[4])}</div>
+              <button class="mini-btn" onclick='openConfirmModal(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>Confirm</button>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>`;
+  }
+
+  else if (TAB === "ledger") {
+    const earnRows = (DATA.earningsWithRows || []).filter(x => matchOwner(x.cols[2]));
+    const expRows = (DATA.recentExpenses || []).filter(x => matchOwner(x.cols[1]));
+    const subChips = `<div class="chips">
+      ${["monthly","income","expenses"].map(v => `<button class="chip ${LEDGER_VIEW===v?'active':''}" onclick="LEDGER_VIEW='${v}';render()">${v==='monthly'?'Monthly Dashboard':(v==='income'?'Income Ledger':'Expense Ledger')}</button>`).join("")}
+    </div>`;
+
+    let bodyHtml = "";
+    if (LEDGER_VIEW === "monthly") {
+      const mRows = DATA.monthlyBreakdown || [];
+      bodyHtml = `
+        <div class="card">
+          <div class="card-hdr"><h3>FY 26-27 Monthly Dashboard</h3><button class="mini-btn" onclick="openQuickAdd()">+ Add</button></div>
+          ${mRows.length ? mRows.map(r => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[0])}</div><div class="tx-sub">Rajeev ${inr(r[1])} • Ruchi ${inr(r[2])}</div></div><div class="tx-right"><div class="tx-amt pos">+${inr(r[3]||((Number(r[1])||0)+(Number(r[2])||0)))}</div><div class="tx-sub">Exp ${inr(r[4]||0)}</div></div></div>`).join("") : `<div class="tx-sub">Yearly Totals — Rajeev Income: ${inr(k.rajeevIncome)} • Ruchi Income: ${inr(k.ruchiIncome)} • True Expenses: ${inr(k.totalExpenses)}</div>`}
+        </div>`;
+    } else if (LEDGER_VIEW === "income") {
+      bodyHtml = `
+        <div class="card">
+          <div class="card-hdr"><h3>Income Ledger (${earnRows.length})</h3><button class="mini-btn" onclick="openQuickAdd('Income')">+ Income</button></div>
+          ${earnRows.slice(0,30).map(x => {
+            const r = x.cols;
+            return `<div class="tx-row clickable" onclick='openEditEarning(${x.rowNumber}, ${JSON.stringify(r).replace(/'/g,"&#39;")})'>
+              <div class="tx-left"><div class="tx-title">${esc(r[3])} (${esc(r[2])})</div><div class="tx-sub">${String(r[0]).slice(0,10)} • ${esc(r[5])} • Tap to edit ›</div></div>
+              <div class="tx-right"><div class="tx-amt pos">+${inr(r[4])}</div></div>
+            </div>`;
+          }).join("")}
+        </div>`;
+    } else {
+      bodyHtml = `
+        <div class="card">
+          <div class="card-hdr"><h3>Expense Ledger (${expRows.length})</h3><button class="mini-btn" onclick="openQuickAdd('Expense')">+ Expense</button></div>
+          ${expRows.slice(0,30).map(x => {
+            const r = x.cols;
+            return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[3]||r[2])} (${esc(r[1])})</div><div class="tx-sub">${String(r[0]).slice(0,10)} • ${esc(r[2])} • ${esc(r[5])}</div></div><div class="tx-right"><div class="tx-amt neg">-${inr(r[4])}</div></div></div>`;
+          }).join("")}
+        </div>`;
+    }
+
+    el.innerHTML = ownerChips() + subChips + `
+      <div class="kpi-grid">
+        <div class="kpi" onclick="openIncomeBreakdown()"><div class="lbl">FY 26-27 Income ›</div><div class="val pos">${inr(k.totalIncome)}</div></div>
+        <div class="kpi" onclick="openExpenseBreakdown()"><div class="lbl">FY 26-27 Expenses ›</div><div class="val neg">${inr(k.totalExpenses)}</div></div>
+      </div>` + bodyHtml;
+  }
+
   else if (TAB === "dues") {
     const ld = DATA.activeDues.filter(x => matchOwner(x.cols[1]));
+    const hist = (DATA.lenDenWithRows || []).slice(0, 20);
     el.innerHTML = ownerChips() + `
       <div class="kpi-grid">
         <div class="kpi"><div class="lbl">Total Receivable</div><div class="val pos">${inr(k.totalReceivable)}</div></div>
         <div class="kpi"><div class="lbl">Total Payable (Vikash)</div><div class="val neg">${inr(k.totalPayable)}</div></div>
       </div>
       <div class="card">
-        <div class="card-hdr"><h3>Receivables & Payables</h3><span class="badge">Live</span></div>
+        <div class="card-hdr"><h3>Pay & Dues (Active)</h3><button class="mini-btn" onclick="openAddDueTx()">+ Record</button></div>
         ${ld.map(x => {
           const r = x.cols;
           const isRec = /receive/i.test(r[2]);
@@ -402,21 +454,14 @@ function render() {
             </div>
           </div>`;
         }).join("")}
-      </div>`;
-  }
-
-  else if (TAB === "ledger") {
-    const rows = (DATA.earningsWithRows || []).slice(0, 20);
-    el.innerHTML = `
-      <div class="kpi-grid">
-        <div class="kpi"><div class="lbl">FY 26-27 Income</div><div class="val pos">${inr(k.totalIncome)}</div></div>
-        <div class="kpi"><div class="lbl">FY 26-27 True Exp</div><div class="val neg">${inr(k.totalExpenses)}</div></div>
       </div>
       <div class="card">
-        <div class="card-hdr"><h3>Recent Earnings</h3><button class="mini-btn" onclick="openQuickAdd()">+ Add</button></div>
-        ${rows.map(x => {
-          const r = x.cols;
-          return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[3])} (${esc(r[2])})</div><div class="tx-sub">${String(r[0]).slice(0,10)} • ${esc(r[5])}</div></div><div class="tx-right"><div class="tx-amt pos">+${inr(r[4])}</div></div></div>`;
+        <div class="card-hdr"><h3>Date-Wise Dues History</h3><span class="badge">Recent</span></div>
+        ${hist.length === 0 ? `<div class="tx-sub">New entries added from the app will appear here date-wise.</div>` : hist.map(x => {
+          const h = x.cols;
+          const amt = Number(h[5]) || Number(h[6]) || 0;
+          const isIn = Number(h[5]) > 0;
+          return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(h[3])} (${esc(h[1])})</div><div class="tx-sub">${String(h[0]).slice(0,10)} • ${esc(h[7]||h[9]||"")}</div></div><div class="tx-right"><div class="tx-amt ${isIn?'pos':'neg'}">${isIn?'+':'-'}${inr(amt)}</div></div></div>`;
         }).join("")}
       </div>`;
   }
@@ -424,6 +469,32 @@ function render() {
 
 function openModal(html) { document.getElementById("modalBody").innerHTML = html; document.getElementById("modalBg").classList.add("open"); }
 function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+
+function openIncomeBreakdown() {
+  const k = DATA.kpis;
+  openModal(`
+    <h3>FY 26-27 Income Breakdown</h3>
+    <div class="detail-grid">
+      <div class="detail-box"><div class="tx-sub">Rajeev Total</div><div class="tx-amt pos">${inr(k.rajeevIncome)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Total</div><div class="tx-amt pos">${inr(k.ruchiIncome)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Deccan.ai</div><div class="tx-amt">${inr(k.deccanTotal)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Outlier + Scaler</div><div class="tx-amt">${inr((k.outlierTotal||0)+(k.scalerTotal||0))}</div></div>
+    </div>
+    <div class="tx-sub" style="margin-bottom:10px">Combined FY 26-27 Income: <b class="pos">${inr(k.totalIncome)}</b></div>
+    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal();LEDGER_VIEW='income';document.querySelectorAll('.nav-btn')[3].click()">View Ledger</button><button class="btn btn-pri" onclick="openQuickAdd('Income')">+ Add Income</button></div>
+  `);
+}
+
+function openExpenseBreakdown() {
+  const k = DATA.kpis;
+  const rows = (DATA.expensesSummary || []).filter(r => r[0] && Number(r[5]) > 0 && !/total|grand/i.test(String(r[0]))).slice(0, 10);
+  openModal(`
+    <h3>FY 26-27 Expense Breakdown</h3>
+    <div class="tx-sub" style="margin-bottom:10px">True Expenses: <b class="neg">${inr(k.totalExpenses)}</b></div>
+    ${rows.map(r => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[0])}</div></div><div class="tx-right"><div class="tx-amt neg">${inr(r[5])}</div></div></div>`).join("")}
+    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal();LEDGER_VIEW='expenses';document.querySelectorAll('.nav-btn')[3].click()">View Ledger</button><button class="btn btn-pri" onclick="openQuickAdd('Expense')">+ Add Expense</button></div>
+  `);
+}
 
 function openFDModal() {
   const k = DATA.kpis;
@@ -434,7 +505,7 @@ function openFDModal() {
       <div class="detail-box"><div class="tx-sub">Total Principal</div><div class="tx-amt pos">${inr(k.activeFDs)}</div></div>
       <div class="detail-box"><div class="tx-sub">Live Accrued Gain</div><div class="tx-amt gold">+${inr(k.fdAccruedGains)}</div></div>
     </div>
-    <div class="tx-sub" style="margin-bottom:10px">Accrues automatically at <b>₹${daily}/day</b> (Rajeev ₹4.5L + Ruchi ₹4.5L, 5Y tenure, withdrawable anytime).</div>
+    <div class="tx-sub" style="margin-bottom:10px">Accrues automatically at <b>₹${daily}/day</b> (Rajeev ₹4.5L + Ruchi ₹4.5L, 5Y tenure).</div>
     ${DATA.activeFDsList.map(x => {
       const f = x.cols;
       return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(f[1])} • FD ${esc(f[0])}</div><div class="tx-sub">Opened ${esc(f[2])} • ${esc(f[5])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(f[3])}</div><div class="tx-sub">${esc(f[4])}</div></div></div>`;
@@ -446,21 +517,11 @@ function openFDModal() {
 function openPPFModal() {
   const k = DATA.kpis;
   const ppfAnnual = Math.round(k.ppfTotal * 0.071);
-  const iBricxGain = k.iBricxTotal - 10800;
   openModal(`
-    <h3>PPF & iBricx Investments</h3>
-    <div class="card">
-      <div class="tx-title">SBI PPF Account (3962) — Rajeev</div>
-      <div class="tx-sub" style="margin-top:4px">Current Balance: <b class="pos">${inr(k.ppfTotal)}</b></div>
-      <div class="tx-sub">Interest Rate: <b>7.1% p.a.</b> (Est. Annual Interest: <b>+${inr(ppfAnnual)}/yr</b>)</div>
-      <div class="tx-sub">Monthly Auto-Debit: <b>₹2,000</b> on 5th of every month from SBI 1743</div>
-    </div>
-    <div class="card">
-      <div class="tx-title">iBricx Fractional Property — Rajeev</div>
-      <div class="tx-sub" style="margin-top:4px">Invested: <b>₹10,800</b> → Current: <b class="pos">${inr(k.iBricxTotal)}</b></div>
-      <div class="tx-sub">Total Gain: <b class="pos">+${inr(iBricxGain)} (+10.09%)</b></div>
-    </div>
-    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+    <h3>PPF & iBricx (Tap to Edit)</h3>
+    <div class="fld"><label>SBI PPF (3962) Balance — 7.1% p.a. (~+${inr(ppfAnnual)}/yr, ₹2,000/mo on 5th)</label><input id="edPpf" type="number" step="0.01" value="${k.ppfTotal}" /></div>
+    <div class="fld"><label>iBricx Current Value (Invested ₹10,800)</label><input id="edIbr" type="number" step="0.01" value="${k.iBricxTotal}" /></div>
+    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateInvestment',ppf:document.getElementById('edPpf').value,iBricx:document.getElementById('edIbr').value})">Save Investments</button></div>
   `);
 }
 
@@ -474,20 +535,16 @@ function openBankDetail(rowNumber, b) {
       <div class="detail-box"><div class="tx-sub">Status</div><div class="tx-amt">${esc(b[5])}</div></div>
       <div class="detail-box"><div class="tx-sub">Last Verified</div><div class="tx-amt">${esc(b[4])}</div></div>
     </div>
-    <div class="tx-sub" style="margin-bottom:10px">${esc(b[6])}</div>
-    <div class="fld"><label>Update Current Balance (INR)</label><input id="bBal" type="number" step="0.01" value="${bal}" /></div>
+    <div class="fld"><label>Update Balance (INR)</label><input id="bBal" type="number" step="0.01" value="${bal}" /></div>
     <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateBankBalance',rowNumber:${rowNumber},balance:document.getElementById('bBal').value})">Save Balance</button></div>
   `);
 }
 
-function openWalletDetail(w) {
+function openWalletDetail(rowNumber, w) {
   openModal(`
     <h3>${esc(w[1])} (${esc(w[0])})</h3>
-    <div class="detail-grid">
-      <div class="detail-box"><div class="tx-sub">Current Balance</div><div class="tx-amt pos">${inr(w[2])}</div></div>
-      <div class="detail-box"><div class="tx-sub">Status</div><div class="tx-amt">${esc(w[4])}</div></div>
-    </div>
-    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+    <div class="fld"><label>Update Wallet Balance (INR)</label><input id="wBal" type="number" step="0.01" value="${w[2]}" /></div>
+    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateWalletBalance',rowNumber:${rowNumber},balance:document.getElementById('wBal').value})">Save Wallet</button></div>
   `);
 }
 
@@ -500,9 +557,9 @@ function openConfirmModal(rowNumber, c) {
     <div class="tx-sub" style="margin-bottom:10px">${esc(c[6])}</div>
     <div class="fld"><label>Category / Action</label><select id="cType"><option>Expense</option><option>Income</option><option>CC Spend</option><option>CC Bill Pay</option><option>Receivable Collected</option><option>Payable Paid</option><option>PPF / FD Transfer</option><option>Dismiss</option></select></div>
     <div class="fld"><label>Amount (INR)</label><input id="cAmt" type="number" step="0.01" value="${Number(c[4])||0}" /></div>
-    <div class="fld"><label>Bank Account (auto-updates balance)</label><select id="cBank"><option value="">-- None --</option>${bankOpts}</select></div>
-    <div class="fld"><label>Credit Card (if CC Spend / Bill Pay)</label><select id="cCC"><option value="">-- None --</option>${ccOpts}</select></div>
-    <div class="fld"><label>Counterparty (if Receivable / Payable)</label><select id="cLD"><option value="">-- None --</option>${ldOpts}</select></div>
+    <div class="fld"><label>Bank Account</label><select id="cBank"><option value="">-- None --</option>${bankOpts}</select></div>
+    <div class="fld"><label>Credit Card</label><select id="cCC"><option value="">-- None --</option>${ccOpts}</select></div>
+    <div class="fld"><label>Dues Counterparty</label><select id="cLD"><option value="">-- None --</option>${ldOpts}</select></div>
     <div class="fld"><label>Remarks</label><input id="cRem" value="${esc(c[7])}" /></div>
     <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="submitConfirm(${rowNumber}, '${esc(c[1])}')">Confirm & Apply</button></div>
   `);
@@ -523,16 +580,27 @@ function submitConfirm(rowNumber, person) {
 }
 
 function openEditCC(rowNumber, c) {
-  openModal(`<h3>${esc(c[0])} • ${esc(c[1])} (${esc(c[2])})</h3><div class="tx-sub" style="margin-bottom:10px">Total Limit: <b>${inr(c[3])}</b> • ${esc(c[7])}</div><div class="fld"><label>Available Limit</label><input id="ccAv" type="number" step="0.01" value="${c[4]}" /></div><div class="fld"><label>Utilized / Unbilled</label><input id="ccUs" type="number" step="0.01" value="${c[5]}" /></div><div class="fld"><label>Current Bill Due</label><input id="ccDu" type="number" step="0.01" value="${c[6]}" /></div><div class="fld"><label>Notes</label><input id="ccNt" value="${esc(c[7])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCreditCard',rowNumber:${rowNumber},available:document.getElementById('ccAv').value,utilized:document.getElementById('ccUs').value,due:document.getElementById('ccDu').value,notes:document.getElementById('ccNt').value})">Save Card</button></div>`);
+  openModal(`<h3>${esc(c[0])} • ${esc(c[1])} (${esc(c[2])})</h3><div class="fld"><label>Total Limit</label><input id="ccLim" type="number" step="0.01" value="${c[3]}" /></div><div class="fld"><label>Available Limit</label><input id="ccAv" type="number" step="0.01" value="${c[4]}" /></div><div class="fld"><label>Utilized / Unbilled</label><input id="ccUs" type="number" step="0.01" value="${c[5]}" /></div><div class="fld"><label>Current Bill Due</label><input id="ccDu" type="number" step="0.01" value="${c[6]}" /></div><div class="fld"><label>Due Date / Notes</label><input id="ccNt" value="${esc(c[7])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCreditCard',rowNumber:${rowNumber},limit:document.getElementById('ccLim').value,available:document.getElementById('ccAv').value,utilized:document.getElementById('ccUs').value,due:document.getElementById('ccDu').value,notes:document.getElementById('ccNt').value})">Save Card</button></div>`);
 }
 
 function openEditDue(rowNumber, r) {
   openModal(`<h3>Update ${esc(r[0])}</h3><div class="tx-sub" style="margin-bottom:10px">${esc(r[2])} • ${esc(r[6])}</div><div class="fld"><label>Total / Gross (INR)</label><input id="ldTot" type="number" step="0.01" value="${r[3]}" /></div><div class="fld"><label>Paid / Offset (INR)</label><input id="ldPaid" type="number" step="0.01" value="${r[4]}" /></div><div class="fld"><label>Notes</label><input id="ldNt" value="${esc(r[6])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateActiveLenDen',rowNumber:${rowNumber},total:document.getElementById('ldTot').value,paid:document.getElementById('ldPaid').value,notes:document.getElementById('ldNt').value})">Save</button></div>`);
 }
 
-function openQuickAdd() {
+function openAddDueTx() {
   const today = new Date().toISOString().slice(0,10);
-  openModal(`<h3>Add Entry</h3><div class="fld"><label>Date</label><input id="qDt" type="date" value="${today}" /></div><div class="fld"><label>Owner</label><select id="qPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Client / Source</label><input id="qCli" placeholder="e.g. Outlier / Deccan / Bonus" /></div><div class="fld"><label>Amount (INR)</label><input id="qAmt" type="number" step="0.01" /></div><div class="fld"><label>Bank</label><input id="qBnk" value="SBI (41996631743)" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addEarning',date:document.getElementById('qDt').value,person:document.getElementById('qPer').value,client:document.getElementById('qCli').value,amount:document.getElementById('qAmt').value,bank:document.getElementById('qBnk').value})">Add Income</button></div>`);
+  const ldOpts = DATA.activeDues.map(l => `<option value="${l.rowNumber}">${esc(l.cols[0])}</option>`).join("");
+  openModal(`<h3>Record Payment / Due</h3><div class="fld"><label>Date</label><input id="dDt" type="date" value="${today}" /></div><div class="fld"><label>Owner</label><select id="dPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Party</label><select id="dRow">${ldOpts}</select></div><div class="fld"><label>Type</label><select id="dTyp"><option>Received</option><option>Given</option></select></div><div class="fld"><label>Amount (INR)</label><input id="dAmt" type="number" step="0.01" /></div><div class="fld"><label>Remarks</label><input id="dRem" placeholder="e.g. Dec EMI" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="const sel=document.getElementById('dRow');postApi({action:'addLenDen',date:document.getElementById('dDt').value,person:document.getElementById('dPer').value,lenDenRow:sel.value,counterparty:sel.options[sel.selectedIndex].text,type:document.getElementById('dTyp').value,amount:document.getElementById('dAmt').value,remarks:document.getElementById('dRem').value})">Save</button></div>`);
+}
+
+function openEditEarning(rowNumber, r) {
+  openModal(`<h3>Edit Income</h3><div class="fld"><label>Date</label><input id="eDt" type="date" value="${String(r[0]).slice(0,10)}" /></div><div class="fld"><label>Client / Source</label><input id="eCli" value="${esc(r[3])}" /></div><div class="fld"><label>Amount</label><input id="eAmt" type="number" step="0.01" value="${r[4]}" /></div><div class="fld"><label>Remarks</label><input id="eRem" value="${esc(r[7])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'editEarning',rowNumber:${rowNumber},date:document.getElementById('eDt').value,client:document.getElementById('eCli').value,amount:document.getElementById('eAmt').value,remarks:document.getElementById('eRem').value})">Save</button></div>`);
+}
+
+function openQuickAdd(defaultKind) {
+  const today = new Date().toISOString().slice(0,10);
+  const kind = defaultKind || "Expense";
+  openModal(`<h3>Add ${kind}</h3><div class="fld"><label>Type</label><select id="qKind"><option ${kind==='Expense'?'selected':''}>Expense</option><option ${kind==='Income'?'selected':''}>Income</option></select></div><div class="fld"><label>Date</label><input id="qDt" type="date" value="${today}" /></div><div class="fld"><label>Owner</label><select id="qPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Category</label><select id="qCat"><option>Groceries & Dining</option><option>Rent & Bills</option><option>Home Support</option><option>Shopping</option><option>Travel</option><option>Medical</option><option>Business / Freelance (44ADA)</option><option>Other</option></select></div><div class="fld"><label>Merchant / Source</label><input id="qCli" placeholder="e.g. Amazon / Deccan / Zomato" /></div><div class="fld"><label>Amount (INR)</label><input id="qAmt" type="number" step="0.01" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="const k=document.getElementById('qKind').value;postApi(k==='Income'?{action:'addEarning',date:document.getElementById('qDt').value,person:document.getElementById('qPer').value,client:document.getElementById('qCli').value,amount:document.getElementById('qAmt').value,category:document.getElementById('qCat').value,bank:'SBI / HDFC'}:{action:'addExpense',date:document.getElementById('qDt').value,person:document.getElementById('qPer').value,category:document.getElementById('qCat').value,merchant:document.getElementById('qCli').value,amount:document.getElementById('qAmt').value})">Save Entry</button></div>`);
 }
 
 loadData();
