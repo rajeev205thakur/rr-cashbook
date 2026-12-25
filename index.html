@@ -77,6 +77,7 @@
     .btn { flex:1; padding:11px; border-radius:12px; border:none; font-size:13px; font-weight:700; cursor:pointer; }
     .btn-pri { background:var(--accent); color:#090D16; }
     .btn-sec { background:var(--card2); color:var(--text); }
+    .btn-del { background:rgba(239,68,68,0.16); color:#FCA5A5; border:1px solid rgba(239,68,68,0.4); }
     .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
     .detail-box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px; }
     .toast { position:fixed; top:66px; left:50%; transform:translateX(-50%); background:#065f46; color:#fff; padding:8px 14px; border-radius:99px; font-size:12px; font-weight:600; z-index:60; display:none; }
@@ -321,7 +322,7 @@ function render() {
         <div class="card-hdr"><h3>Monthly & LIC Commitments</h3><button class="mini-btn" onclick="openAddCommitment()">+ Add</button></div>
         ${DATA.commitments.map(c => {
           const r = c.cols;
-          return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[1])} (${esc(r[0])})</div><div class="tx-sub">${esc(r[3])} • ${esc(r[4])}</div></div><div class="tx-right"><div class="tx-amt warn">${inr(r[2])}</div><div class="tx-sub">${esc(r[5])}</div></div></div>`;
+          return `<div class="tx-row clickable" onclick='openEditCommitment(${c.rowNumber||0}, ${JSON.stringify(r).replace(/'/g,"&#39;")})'><div class="tx-left"><div class="tx-title">${esc(r[1])} (${esc(r[0])})</div><div class="tx-sub">${esc(r[3])} • ${esc(r[4])} • Tap to edit/delete ›</div></div><div class="tx-right"><div class="tx-amt warn">${inr(r[2])}</div><div class="tx-sub">${esc(r[5])}</div></div></div>`;
         }).join("")}
       </div>
     `;
@@ -349,7 +350,7 @@ function render() {
       </div>
 
       <div class="card">
-        <div class="card-hdr"><h3>Bank Accounts & Wallets</h3><div style="display:flex;gap:6px;align-items:center"><span class="badge">${inr(k.liquidSavings)}</span><button class="mini-btn" onclick="openAddBank()">+ Bank</button></div></div>
+        <div class="card-hdr"><h3>Bank Accounts & Wallets</h3><div style="display:flex;gap:6px;align-items:center"><button class="mini-btn" onclick="openAddBank()">+ Bank</button><button class="mini-btn" onclick="openAddWallet()">+ Wallet</button></div></div>
         ${banks.map(x => {
           const b = x.cols;
           const bal = Number(String(b[3]).replace(/[^\d.-]/g,"")) || 0;
@@ -595,7 +596,7 @@ function openFDModal() {
     <div class="tx-sub" style="margin-bottom:10px">Accrues automatically at <b>₹${daily}/day</b> (Rajeev ₹4.5L + Ruchi ₹4.5L, 5Y tenure).</div>
     ${DATA.activeFDsList.map(x => {
       const f = x.cols;
-      return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(f[1])} • FD ${esc(f[0])}</div><div class="tx-sub">Opened ${esc(f[2])} • ${esc(f[5])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(f[3])}</div><div class="tx-sub">${esc(f[4])}</div></div></div>`;
+      return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(f[1])} • FD ${esc(f[0])}</div><div class="tx-sub">Opened ${esc(f[2])} • ${esc(f[5])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(f[3])}</div>${x.rowNumber?`<button class="mini-btn" style="color:#FCA5A5" onclick="deleteSheetRow('Savings & Investments',${x.rowNumber},'fd')">Delete</button>`:`<div class="tx-sub">${esc(f[4])}</div>`}</div></div>`;
     }).join("")}
     <div class="btn-row"><button class="btn btn-sec" onclick="openAddFD()">+ Add FD</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
   `);
@@ -644,7 +645,7 @@ function openBankDetail(rowNumber, b) {
       <div class="detail-box"><div class="tx-sub">Last Verified</div><div class="tx-amt">${esc(b[4])}</div></div>
     </div>
     <div class="fld"><label>Update Balance (INR)</label><input id="bBal" type="number" step="0.01" value="${bal}" /></div>
-    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateBankBalance',rowNumber:${rowNumber},balance:document.getElementById('bBal').value})">Save Balance</button></div>
+    <div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('Savings & Investments',${rowNumber},'bank')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateBankBalance',rowNumber:${rowNumber},balance:document.getElementById('bBal').value})">Save</button></div>
   `);
 }
 
@@ -652,8 +653,22 @@ function openWalletDetail(rowNumber, w) {
   openModal(`
     <h3>${esc(w[1])} (${esc(w[0])})</h3>
     <div class="fld"><label>Update Wallet Balance (INR)</label><input id="wBal" type="number" step="0.01" value="${w[2]}" /></div>
-    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateWalletBalance',rowNumber:${rowNumber},balance:document.getElementById('wBal').value})">Save Wallet</button></div>
+    <div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('Credit Cards & EMIs',${rowNumber},'')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateWalletBalance',rowNumber:${rowNumber},balance:document.getElementById('wBal').value})">Save</button></div>
   `);
+}
+
+function openAddWallet() {
+  openModal(`<h3>Add Wallet</h3><div class="fld"><label>Owner</label><select id="awPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Wallet Name</label><input id="awName" placeholder="e.g. Paytm / PhonePe / Amazon Pay" /></div><div class="fld"><label>Balance (INR)</label><input id="awBal" type="number" step="0.01" value="0" /></div><div class="fld"><label>Notes</label><input id="awNt" value="Active Wallet" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addWallet',person:document.getElementById('awPer').value,name:document.getElementById('awName').value,balance:document.getElementById('awBal').value,notes:document.getElementById('awNt').value})">Save Wallet</button></div>`);
+}
+
+function openEditCommitment(rowNumber, r) {
+  if (!rowNumber) { toast("Update Code.gs on Apps Script to edit/delete"); return; }
+  openModal(`<h3>Edit ${esc(r[1])}</h3><div class="fld"><label>Name</label><input id="ecName" value="${esc(r[1])}" /></div><div class="fld"><label>Amount (INR)</label><input id="ecAmt" type="number" step="0.01" value="${r[2]}" /></div><div class="fld"><label>Due Day / Date</label><input id="ecDay" value="${esc(r[3])}" /></div><div class="fld"><label>Frequency / Progress</label><input id="ecFreq" value="${esc(r[4])}" /></div><div class="fld"><label>Type</label><input id="ecType" value="${esc(r[5])}" /></div><div class="fld"><label>Notes</label><input id="ecNt" value="${esc(r[6])}" /></div><div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('Credit Cards & EMIs',${rowNumber},'')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCommitment',rowNumber:${rowNumber},name:document.getElementById('ecName').value,amount:document.getElementById('ecAmt').value,dueDay:document.getElementById('ecDay').value,frequency:document.getElementById('ecFreq').value,type:document.getElementById('ecType').value,notes:document.getElementById('ecNt').value})">Save</button></div>`);
+}
+
+function deleteSheetRow(sheetName, rowNumber, kind) {
+  if (!rowNumber || !confirm("Delete this item permanently from Google Sheet?")) return;
+  postApi({ action: "deleteRow", sheetName, rowNumber, kind });
 }
 
 function openConfirmModal(rowNumber, c) {
@@ -688,11 +703,11 @@ function submitConfirm(rowNumber, person) {
 }
 
 function openEditCC(rowNumber, c) {
-  openModal(`<h3>${esc(c[0])} • ${esc(c[1])} (${esc(c[2])})</h3><div class="fld"><label>Total Limit</label><input id="ccLim" type="number" step="0.01" value="${c[3]}" /></div><div class="fld"><label>Available Limit</label><input id="ccAv" type="number" step="0.01" value="${c[4]}" /></div><div class="fld"><label>Utilized / Unbilled</label><input id="ccUs" type="number" step="0.01" value="${c[5]}" /></div><div class="fld"><label>Current Bill Due</label><input id="ccDu" type="number" step="0.01" value="${c[6]}" /></div><div class="fld"><label>Due Date / Notes</label><input id="ccNt" value="${esc(c[7])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCreditCard',rowNumber:${rowNumber},limit:document.getElementById('ccLim').value,available:document.getElementById('ccAv').value,utilized:document.getElementById('ccUs').value,due:document.getElementById('ccDu').value,notes:document.getElementById('ccNt').value})">Save Card</button></div>`);
+  openModal(`<h3>${esc(c[0])} • ${esc(c[1])} (${esc(c[2])})</h3><div class="fld"><label>Total Limit</label><input id="ccLim" type="number" step="0.01" value="${c[3]}" /></div><div class="fld"><label>Available Limit</label><input id="ccAv" type="number" step="0.01" value="${c[4]}" /></div><div class="fld"><label>Utilized / Unbilled</label><input id="ccUs" type="number" step="0.01" value="${c[5]}" /></div><div class="fld"><label>Current Bill Due</label><input id="ccDu" type="number" step="0.01" value="${c[6]}" /></div><div class="fld"><label>Due Date / Notes</label><input id="ccNt" value="${esc(c[7])}" /></div><div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('Credit Cards & EMIs',${rowNumber},'')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCreditCard',rowNumber:${rowNumber},limit:document.getElementById('ccLim').value,available:document.getElementById('ccAv').value,utilized:document.getElementById('ccUs').value,due:document.getElementById('ccDu').value,notes:document.getElementById('ccNt').value})">Save</button></div>`);
 }
 
 function openEditDue(rowNumber, r) {
-  openModal(`<h3>Update ${esc(r[0])}</h3><div class="tx-sub" style="margin-bottom:10px">${esc(r[2])} • ${esc(r[6])}</div><div class="fld"><label>Total / Gross (INR)</label><input id="ldTot" type="number" step="0.01" value="${r[3]}" /></div><div class="fld"><label>Paid / Offset (INR)</label><input id="ldPaid" type="number" step="0.01" value="${r[4]}" /></div><div class="fld"><label>Notes</label><input id="ldNt" value="${esc(r[6])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateActiveLenDen',rowNumber:${rowNumber},total:document.getElementById('ldTot').value,paid:document.getElementById('ldPaid').value,notes:document.getElementById('ldNt').value})">Save</button></div>`);
+  openModal(`<h3>Update ${esc(r[0])}</h3><div class="tx-sub" style="margin-bottom:10px">${esc(r[2])} • ${esc(r[6])}</div><div class="fld"><label>Total / Gross (INR)</label><input id="ldTot" type="number" step="0.01" value="${r[3]}" /></div><div class="fld"><label>Paid / Offset (INR)</label><input id="ldPaid" type="number" step="0.01" value="${r[4]}" /></div><div class="fld"><label>Notes</label><input id="ldNt" value="${esc(r[6])}" /></div><div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('Credit Cards & EMIs',${rowNumber},'')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateActiveLenDen',rowNumber:${rowNumber},total:document.getElementById('ldTot').value,paid:document.getElementById('ldPaid').value,notes:document.getElementById('ldNt').value})">Save</button></div>`);
 }
 
 function openAddDueTx() {
@@ -702,7 +717,7 @@ function openAddDueTx() {
 }
 
 function openEditEarning(rowNumber, r) {
-  openModal(`<h3>Edit Income</h3><div class="fld"><label>Date</label><input id="eDt" type="date" value="${String(r[0]).slice(0,10)}" /></div><div class="fld"><label>Client / Source</label><input id="eCli" value="${esc(r[3])}" /></div><div class="fld"><label>Amount</label><input id="eAmt" type="number" step="0.01" value="${r[4]}" /></div><div class="fld"><label>Remarks</label><input id="eRem" value="${esc(r[7])}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'editEarning',rowNumber:${rowNumber},date:document.getElementById('eDt').value,client:document.getElementById('eCli').value,amount:document.getElementById('eAmt').value,remarks:document.getElementById('eRem').value})">Save</button></div>`);
+  openModal(`<h3>Edit Income</h3><div class="fld"><label>Date</label><input id="eDt" type="date" value="${String(r[0]).slice(0,10)}" /></div><div class="fld"><label>Client / Source</label><input id="eCli" value="${esc(r[3])}" /></div><div class="fld"><label>Amount</label><input id="eAmt" type="number" step="0.01" value="${r[4]}" /></div><div class="fld"><label>Remarks</label><input id="eRem" value="${esc(r[7])}" /></div><div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('Earnings (FY 26-27)',${rowNumber},'')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'editEarning',rowNumber:${rowNumber},date:document.getElementById('eDt').value,client:document.getElementById('eCli').value,amount:document.getElementById('eAmt').value,remarks:document.getElementById('eRem').value})">Save</button></div>`);
 }
 
 function openQuickAdd(defaultKind) {

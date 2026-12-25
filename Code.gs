@@ -174,10 +174,10 @@ function parseSavSections(sav) {
 }
 
 function parseCCSections(ccSheet) {
-  if (!ccSheet) return { cards: [], wallets: [], commitments: [], dues: [], cardsEnd: 8, comEnd: 20, duesEnd: 28 };
+  if (!ccSheet) return { cards: [], wallets: [], commitments: [], dues: [], cardsEnd: 8, walletsEnd: 15, comEnd: 21, duesEnd: 29 };
   const vals = ccSheet.getDataRange().getValues();
   let mode = "", cards = [], wallets = [], commitments = [], dues = [];
-  let cardsEnd = 8, comEnd = 20, duesEnd = 28;
+  let cardsEnd = 8, walletsEnd = 15, comEnd = 21, duesEnd = 29;
   for (let i = 0; i < vals.length; i++) {
     const a = String(vals[i][0] || "").trim();
     const b = String(vals[i][1] || "").trim();
@@ -193,7 +193,7 @@ function parseCCSections(ccSheet) {
       cards.push({ rowNumber: i + 1, cols: vals[i].slice(0, 8) }); cardsEnd = i + 1;
     } else if (mode === "WALLETS") {
       if (!a) { mode = ""; continue; }
-      wallets.push({ rowNumber: i + 1, cols: vals[i].slice(0, 5) });
+      wallets.push({ rowNumber: i + 1, cols: vals[i].slice(0, 5) }); walletsEnd = i + 1;
     } else if (mode === "COM") {
       if (!a) { mode = ""; continue; }
       commitments.push({ rowNumber: i + 1, cols: vals[i].slice(0, 7) }); comEnd = i + 1;
@@ -202,7 +202,7 @@ function parseCCSections(ccSheet) {
       dues.push({ rowNumber: i + 1, cols: vals[i].slice(0, 7) }); duesEnd = i + 1;
     }
   }
-  return { cards, wallets, commitments, dues, cardsEnd, comEnd, duesEnd };
+  return { cards, wallets, commitments, dues, cardsEnd, walletsEnd, comEnd, duesEnd };
 }
 
 function insertRowInSection(sheet, afterRow, rowValues) {
@@ -266,6 +266,42 @@ function doPost(e) {
     const sec = parseCCSections(cc);
     const tot = Number(body.total) || 0;
     insertRowInSection(cc, sec.duesEnd, [body.counterparty, body.person || "Rajeev", body.direction || "To Receive (Asset)", tot, 0, tot, body.notes || "Added via App"]);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "addWallet") {
+    const cc = ss.getSheetByName("Credit Cards & EMIs");
+    const sec = parseCCSections(cc);
+    const bal = Number(body.balance) || 0;
+    insertRowInSection(cc, sec.walletsEnd, [body.person || "Rajeev", body.name || "Wallet", bal, bal, body.notes || "Active Wallet"]);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "updateCommitment") {
+    const cc = ss.getSheetByName("Credit Cards & EMIs");
+    const r = Number(body.rowNumber);
+    if (body.name !== undefined) cc.getRange(r, 2).setValue(body.name);
+    if (body.amount !== undefined) cc.getRange(r, 3).setValue(Number(body.amount));
+    if (body.dueDay !== undefined) cc.getRange(r, 4).setValue(body.dueDay);
+    if (body.frequency !== undefined) cc.getRange(r, 5).setValue(body.frequency);
+    if (body.type !== undefined) cc.getRange(r, 6).setValue(body.type);
+    if (body.notes !== undefined) cc.getRange(r, 7).setValue(body.notes);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "deleteRow") {
+    const allowed = ["Credit Cards & EMIs", "Savings & Investments", "Earnings (FY 26-27)", "Backend: Master Expenses (FY 26-27)", "Personal Len-Den"];
+    if (allowed.indexOf(body.sheetName) === -1) return jsonOut({ ok: false, error: "Invalid sheet" });
+    const sh = ss.getSheetByName(body.sheetName);
+    const r = Number(body.rowNumber);
+    if (sh && r >= 2) sh.deleteRow(r);
+    if (body.sheetName === "Savings & Investments") {
+      if (body.kind === "bank") recalcLiquidSummary(sh);
+      if (body.kind === "fd") {
+        const sumFD = parseSavSections(sh).fds.reduce((s, x) => s + (Number(String(x.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0);
+        sh.getRange("D7").setValue(sumFD);
+      }
+    }
     return jsonOut({ ok: true });
   }
 
