@@ -273,8 +273,8 @@ function render() {
     const iBricxGain = k.iBricxTotal - 10800;
     const netSurplus = (k.totalIncome || 0) - (k.totalExpenses || 0);
     el.innerHTML = `
-      <div class="hero">
-        <div class="hero-top"><span class="hero-lbl">Net Worth (FY 26-27)</span><span class="badge">LIVE PORTFOLIO</span></div>
+      <div class="hero" style="cursor:pointer" onclick="openPortfolioSplit()">
+        <div class="hero-top"><span class="hero-lbl">Net Worth (FY 26-27) ›</span><span class="badge">LIVE PORTFOLIO</span></div>
         <div class="hero-val">${inr(k.netWorth)}</div>
         <div class="hero-split">
           <div><div class="hero-sub">Bank + Wallet Cash</div><div class="hero-num">${inr(k.liquidSavings)}</div></div>
@@ -434,8 +434,8 @@ function render() {
     const hist = (DATA.lenDenWithRows || []).slice(0, 20);
     el.innerHTML = ownerChips() + `
       <div class="kpi-grid">
-        <div class="kpi"><div class="lbl">Total Receivable</div><div class="val pos">${inr(k.totalReceivable)}</div></div>
-        <div class="kpi"><div class="lbl">Total Payable (Vikash)</div><div class="val neg">${inr(k.totalPayable)}</div></div>
+        <div class="kpi" onclick="openDuesSplit()"><div class="lbl">Total Receivable ›</div><div class="val pos">${inr(k.totalReceivable)}</div></div>
+        <div class="kpi" onclick="openDuesSplit()"><div class="lbl">Total Payable (Vikash) ›</div><div class="val neg">${inr(k.totalPayable)}</div></div>
       </div>
       <div class="card">
         <div class="card-hdr"><h3>Pay & Dues (Active)</h3><button class="mini-btn" onclick="openAddDueTx()">+ Record</button></div>
@@ -485,12 +485,55 @@ function openIncomeBreakdown() {
   `);
 }
 
+function openPortfolioSplit() {
+  const k = DATA.kpis;
+  const rCash = DATA.bankAccounts.filter(b => /rajeev/i.test(b.cols[0])).reduce((s,b)=>s+(Number(String(b.cols[3]).replace(/[^\d.-]/g,""))||0),0) + (Number(DATA.wallets[3]?.cols?.[2])||0);
+  const uCash = k.liquidSavings - rCash;
+  const rRec = DATA.activeDues.filter(d => /rajeev/i.test(d.cols[1]) && /receive/i.test(d.cols[2])).reduce((s,d)=>s+(Number(d.cols[5])||0),0);
+  const uRec = k.totalReceivable - rRec;
+  const rCC = DATA.creditCards.filter(c => /rajeev/i.test(c.cols[0])).reduce((s,c)=>s+(Number(c.cols[5])||0),0);
+  const uCC = k.totalCCUsed - rCC;
+  openModal(`
+    <h3>Portfolio Split — Rajeev vs Ruchi</h3>
+    <div class="detail-grid">
+      <div class="detail-box"><div class="tx-sub">Rajeev Cash + Wallet</div><div class="tx-amt pos">${inr(rCash)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Cash + Wallet</div><div class="tx-amt pos">${inr(uCash)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev FDs + PPF + iBricx</div><div class="tx-amt gold">${inr(450000 + 6330.14 + k.ppfTotal + k.iBricxTotal)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi FDs + Gains</div><div class="tx-amt gold">${inr(450000 + 4580.71)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev Receivables / Payable</div><div class="tx-amt">${inr(rRec)} / <span class="neg">${inr(k.totalPayable)}</span></div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Receivables / CC Used</div><div class="tx-amt">${inr(uRec)} / <span class="neg">${inr(uCC)}</span></div></div>
+    </div>
+    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+  `);
+}
+
+function openDuesSplit() {
+  const rRec = DATA.activeDues.filter(d => /rajeev/i.test(d.cols[1]) && /receive/i.test(d.cols[2])).reduce((s,d)=>s+(Number(d.cols[5])||0),0);
+  const uRec = DATA.kpis.totalReceivable - rRec;
+  openModal(`
+    <h3>Dues Split — Rajeev vs Ruchi</h3>
+    <div class="detail-grid">
+      <div class="detail-box"><div class="tx-sub">Rajeev To Receive</div><div class="tx-amt pos">${inr(rRec)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi To Receive</div><div class="tx-amt pos">${inr(uRec)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev Payable (Vikash)</div><div class="tx-amt neg">${inr(DATA.kpis.totalPayable)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Payable</div><div class="tx-amt">₹0</div></div>
+    </div>
+    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+  `);
+}
+
 function openExpenseBreakdown() {
   const k = DATA.kpis;
   const rows = (DATA.expensesSummary || []).filter(r => r[0] && Number(r[5]) > 0 && !/total|grand/i.test(String(r[0]))).slice(0, 10);
+  const rExp = (DATA.recentExpenses || []).filter(x => /rajeev/i.test(x.cols[1])).reduce((s,x)=>s+(Number(x.cols[4])||0),0);
+  const uExp = (DATA.recentExpenses || []).filter(x => /ruchi/i.test(x.cols[1])).reduce((s,x)=>s+(Number(x.cols[4])||0),0);
   openModal(`
     <h3>FY 26-27 Expense Breakdown</h3>
-    <div class="tx-sub" style="margin-bottom:10px">True Expenses: <b class="neg">${inr(k.totalExpenses)}</b></div>
+    <div class="detail-grid">
+      <div class="detail-box"><div class="tx-sub">Rajeev (Recent)</div><div class="tx-amt neg">${inr(rExp)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi (Recent)</div><div class="tx-amt neg">${inr(uExp)}</div></div>
+    </div>
+    <div class="tx-sub" style="margin-bottom:10px">Combined True Expenses: <b class="neg">${inr(k.totalExpenses)}</b></div>
     ${rows.map(r => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[0])}</div></div><div class="tx-right"><div class="tx-amt neg">${inr(r[5])}</div></div></div>`).join("")}
     <div class="btn-row"><button class="btn btn-sec" onclick="closeModal();LEDGER_VIEW='expenses';document.querySelectorAll('.nav-btn')[4].click()">View Ledger</button><button class="btn btn-pri" onclick="openQuickAdd('Expense')">+ Add Expense</button></div>
   `);
