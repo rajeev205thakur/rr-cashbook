@@ -4,7 +4,7 @@ function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
   if (!action) {
     return HtmlService.createHtmlOutputFromFile("Index")
-      .setTitle("R&R Cashbook — Portfolio & Daily Ledger")
+      .setTitle("R&R Cashbook — FY 26-27 Portfolio & Ledger")
       .addMetaTag("viewport", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no");
   }
 
@@ -20,7 +20,7 @@ function doGet(e) {
     const monSheet = ss.getSheetByName("Monthly Breakdown (FY 26-27)");
 
     const earnLast = Math.max(6, earn.getLastRow());
-    const earnRows = earn.getRange(6, 1, Math.max(1, Math.min(80, earnLast - 5)), 9).getValues()
+    const earnRows = earn.getRange(6, 1, Math.max(1, Math.min(120, earnLast - 5)), 9).getValues()
       .map((r, i) => ({ rowNumber: 6 + i, cols: r })).filter(x => x.cols[0]).reverse();
 
     const expLast = Math.max(5, exp.getLastRow());
@@ -59,41 +59,37 @@ function doGet(e) {
     const totalIncome = Number(earn.getRange("C3").getValue()) || 0;
     const f3Val = Number(exp.getRange("F3").getValue()) || 0;
     const finalTrueExpenses = trueExpenses !== null ? trueExpenses : (sumTrue > 0 ? sumTrue : f3Val);
-    const netSurplus = totalIncome - finalTrueExpenses;
 
     const confLast = Math.max(5, conf.getLastRow());
     const confRows = conf.getRange(5, 1, Math.max(1, Math.min(100, confLast - 4)), 9).getValues()
       .map((r, i) => ({ rowNumber: 5 + i, cols: r }));
-    const pendingItems = confRows.filter(x => {
-      const st = String(x.cols[8] || "").trim();
-      return x.cols[0] && /^pending$/i.test(st);
-    });
+    const pendingItems = confRows.filter(x => x.cols[0] && /^pending$/i.test(String(x.cols[8] || "").trim()));
 
     const ldLast = Math.max(20, ld.getLastRow());
     const ldLedger = ld.getRange(Math.max(20, ldLast - 49), 1, Math.min(50, ldLast - 19), 10).getValues()
       .map((r, i) => ({ rowNumber: Math.max(20, ldLast - 49) + i, cols: r })).filter(x => x.cols[0]).reverse();
 
-    const bankAccounts = sav.getRange(16, 1, 5, 7).getValues().map((r, i) => ({ rowNumber: 16 + i, cols: r }));
-    const activeFDs = sav.getRange(24, 1, 10, 7).getValues().map((r, i) => ({ rowNumber: 24 + i, cols: r }));
+    // Dynamic section parsing on Savings & Investments
+    const savSections = parseSavSections(sav);
+    const bankAccounts = savSections.banks;
+    const activeFDs = savSections.fds;
     const bankCash = bankAccounts.reduce((s, r) => s + (Number(String(r.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0);
+    const totalFDs = activeFDs.reduce((s, r) => s + (Number(String(r.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0) || 900000;
 
-    let creditCards = [], wallets = [], commitments = [], activeLenDen = [];
-    if (ccSheet) {
-      creditCards = ccSheet.getRange(3, 1, 6, 8).getValues().map((r, i) => ({ rowNumber: 3 + i, cols: r }));
-      wallets = ccSheet.getRange(12, 1, 4, 5).getValues().map((r, i) => ({ rowNumber: 12 + i, cols: r }));
-      commitments = ccSheet.getRange(18, 1, 3, 7).getValues().map((r, i) => ({ rowNumber: 18 + i, cols: r }));
-      activeLenDen = ccSheet.getRange(24, 1, 5, 7).getValues().map((r, i) => ({ rowNumber: 24 + i, cols: r }));
-    }
+    // Dynamic section parsing on Credit Cards & EMIs
+    const ccSections = parseCCSections(ccSheet);
+    const creditCards = ccSections.cards;
+    const wallets = ccSections.wallets;
+    const commitments = ccSections.commitments;
+    const activeLenDen = ccSections.dues;
 
-    const ruchiAmazon = wallets[0] ? (Number(wallets[0].cols[2]) || 0) : 312.03;
-    const rajeevAmazon = wallets[3] ? (Number(wallets[3].cols[2]) || 0) : 0;
-    const baseGainRuchi = wallets[1] ? Number(wallets[1].cols[2]) || 4580.71 : 4580.71;
-    const baseGainRajeev = wallets[2] ? Number(wallets[2].cols[2]) || 6330.14 : 6330.14;
+    const walletCash = wallets.filter(w => /amazon/i.test(String(w.cols[1]))).reduce((s, w) => s + (Number(w.cols[2]) || 0), 0);
+    const baseGainRuchi = (wallets.find(w => /ruchi/i.test(w.cols[0]) && /fd/i.test(w.cols[1]))?.cols[2]) || 4580.71;
+    const baseGainRajeev = (wallets.find(w => /rajeev/i.test(w.cols[0]) && /fd/i.test(w.cols[1]))?.cols[2]) || 6330.14;
     const baseDate = new Date("2026-12-25T00:00:00+05:30");
     const daysElapsed = Math.max(0, Math.floor((new Date() - baseDate) / 86400000));
-    const totalFDs = Number(sav.getRange("D7").getValue()) || 900000;
-    const fdGains = Number((baseGainRuchi + baseGainRajeev + (daysElapsed * (totalFDs * 0.0825 / 365))).toFixed(2));
-    const totalLiquidCash = bankCash + ruchiAmazon + rajeevAmazon;
+    const fdGains = Number((Number(baseGainRuchi) + Number(baseGainRajeev) + (daysElapsed * (totalFDs * 0.0825 / 365))).toFixed(2));
+    const totalLiquidCash = bankCash + walletCash;
     const ppfTotal = Number(sav.getRange("D8").getValue()) || 30573;
     const iBricxTotal = Number(sav.getRange("D9").getValue()) || 11890;
 
@@ -104,10 +100,9 @@ function doGet(e) {
 
     let totalReceivable = 0, totalPayable = 0;
     activeLenDen.forEach(item => {
-      const dir = String(item.cols[2] || "");
       const net = Number(item.cols[5]) || 0;
-      if (/receive/i.test(dir)) totalReceivable += net;
-      else if (/give|payable/i.test(dir)) totalPayable += net;
+      if (/receive/i.test(String(item.cols[2] || ""))) totalReceivable += net;
+      else totalPayable += net;
     });
 
     const netWorth = totalLiquidCash + totalFDs + fdGains + ppfTotal + iBricxTotal + totalReceivable - totalPayable - totalCCUsed;
@@ -123,7 +118,7 @@ function doGet(e) {
         outlierTotal: Number(earn.getRange("C4").getValue()) || 0,
         scalerTotal: Number(earn.getRange("E4").getValue()) || 0,
         totalExpenses: finalTrueExpenses,
-        netSurplus: netSurplus,
+        netSurplus: totalIncome - finalTrueExpenses,
         liquidSavings: totalLiquidCash,
         activeFDs: totalFDs,
         fdAccruedGains: fdGains,
@@ -155,14 +150,72 @@ function doGet(e) {
   return jsonOut({ ok: false, error: "Unknown action" });
 }
 
+function parseSavSections(sav) {
+  const vals = sav.getDataRange().getValues();
+  let mode = "", banks = [], fds = [], banksEnd = 20, fdsEnd = 33;
+  for (let i = 0; i < vals.length; i++) {
+    const a = String(vals[i][0] || "").trim();
+    if (/2\.\s*bank savings/i.test(a)) { mode = "BANKS_HDR"; continue; }
+    if (/3\.\s*suryoday/i.test(a)) { mode = "FDS_HDR"; continue; }
+    if (/4\.\s*ppf/i.test(a)) { mode = ""; continue; }
+    if (mode === "BANKS_HDR") { mode = "BANKS"; continue; }
+    if (mode === "FDS_HDR") { mode = "FDS"; continue; }
+    if (mode === "BANKS") {
+      if (!a) { mode = ""; continue; }
+      banks.push({ rowNumber: i + 1, cols: vals[i].slice(0, 7) });
+      banksEnd = i + 1;
+    } else if (mode === "FDS") {
+      if (!a) { mode = ""; continue; }
+      fds.push({ rowNumber: i + 1, cols: vals[i].slice(0, 7) });
+      fdsEnd = i + 1;
+    }
+  }
+  return { banks, fds, banksEnd, fdsEnd };
+}
+
+function parseCCSections(ccSheet) {
+  if (!ccSheet) return { cards: [], wallets: [], commitments: [], dues: [], cardsEnd: 8, comEnd: 20, duesEnd: 28 };
+  const vals = ccSheet.getDataRange().getValues();
+  let mode = "", cards = [], wallets = [], commitments = [], dues = [];
+  let cardsEnd = 8, comEnd = 20, duesEnd = 28;
+  for (let i = 0; i < vals.length; i++) {
+    const a = String(vals[i][0] || "").trim();
+    const b = String(vals[i][1] || "").trim();
+    if (a === "Owner" && /bank/i.test(b)) { mode = "CARDS"; continue; }
+    if (/wallets\s*&/i.test(a)) { mode = "WALLETS_HDR"; continue; }
+    if (/monthly recurring/i.test(a)) { mode = "COM_HDR"; continue; }
+    if (/active (len-den|receivables)/i.test(a)) { mode = "DUES_HDR"; continue; }
+    if (mode === "WALLETS_HDR") { mode = "WALLETS"; continue; }
+    if (mode === "COM_HDR") { mode = "COM"; continue; }
+    if (mode === "DUES_HDR") { mode = "DUES"; continue; }
+    if (mode === "CARDS") {
+      if (!a) { mode = ""; continue; }
+      cards.push({ rowNumber: i + 1, cols: vals[i].slice(0, 8) }); cardsEnd = i + 1;
+    } else if (mode === "WALLETS") {
+      if (!a) { mode = ""; continue; }
+      wallets.push({ rowNumber: i + 1, cols: vals[i].slice(0, 5) });
+    } else if (mode === "COM") {
+      if (!a) { mode = ""; continue; }
+      commitments.push({ rowNumber: i + 1, cols: vals[i].slice(0, 7) }); comEnd = i + 1;
+    } else if (mode === "DUES") {
+      if (!a) { mode = ""; continue; }
+      dues.push({ rowNumber: i + 1, cols: vals[i].slice(0, 7) }); duesEnd = i + 1;
+    }
+  }
+  return { cards, wallets, commitments, dues, cardsEnd, comEnd, duesEnd };
+}
+
+function insertRowInSection(sheet, afterRow, rowValues) {
+  sheet.insertRowAfter(afterRow);
+  sheet.getRange(afterRow + 1, 1, 1, rowValues.length).setValues([rowValues]);
+}
+
 function doPost(e) {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   const body = JSON.parse(e.postData.contents);
   const action = body.action;
 
-  if (action === "ingestWebhook") {
-    return ingestToPendingOnly(ss, body.person || "Rajeev", body.source || "Mobile SMS/App", String(body.text || ""));
-  }
+  if (action === "ingestWebhook") return ingestToPendingOnly(ss, body.person || "Rajeev", body.source || "Mobile SMS/App", String(body.text || ""));
   if (action === "confirmAndApply") return handleConfirmAndApply(ss, body);
 
   if (action === "updateBankBalance") {
@@ -171,6 +224,48 @@ function doPost(e) {
     sav.getRange(r, 4).setValue(Number(body.balance));
     sav.getRange(r, 5).setValue(Utilities.formatDate(new Date(), "Asia/Kolkata", "dd-MMM-yyyy"));
     recalcLiquidSummary(sav);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "addBank") {
+    const sav = ss.getSheetByName("Savings & Investments");
+    const sec = parseSavSections(sav);
+    const dt = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd-MMM-yyyy");
+    insertRowInSection(sav, sec.banksEnd, [body.person || "Rajeev", body.bankName, body.ifsc || "-", Number(body.balance) || 0, dt, "Active", body.notes || "Added via App"]);
+    recalcLiquidSummary(sav);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "addFD") {
+    const sav = ss.getSheetByName("Savings & Investments");
+    const sec = parseSavSections(sav);
+    insertRowInSection(sav, sec.fdsEnd, [body.fdNo || "NEW-FD", body.person || "Rajeev", body.openDate || "", Number(body.principal) || 0, (body.roi || "8.25") + "%", "Active", body.notes || "Added via App"]);
+    const updated = parseSavSections(sav).fds;
+    const sumFD = updated.reduce((s, r) => s + (Number(String(r.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0);
+    sav.getRange("D7").setValue(sumFD);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "addCreditCard") {
+    const cc = ss.getSheetByName("Credit Cards & EMIs");
+    const sec = parseCCSections(cc);
+    const lim = Number(body.limit) || 0, avail = Number(body.available !== undefined ? body.available : lim), due = Number(body.due) || 0;
+    insertRowInSection(cc, sec.cardsEnd, [body.person || "Rajeev", body.bank, body.last4 || "0000", lim, avail, Math.max(0, lim - avail), due, body.notes || "Added via App"]);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "addCommitment") {
+    const cc = ss.getSheetByName("Credit Cards & EMIs");
+    const sec = parseCCSections(cc);
+    insertRowInSection(cc, sec.comEnd, [body.person || "Rajeev", body.name, Number(body.amount) || 0, body.dueDay || "Yearly", body.frequency || "Recurring", body.type || "Insurance / LIC", body.notes || "Added via App"]);
+    return jsonOut({ ok: true });
+  }
+
+  if (action === "addDueParty") {
+    const cc = ss.getSheetByName("Credit Cards & EMIs");
+    const sec = parseCCSections(cc);
+    const tot = Number(body.total) || 0;
+    insertRowInSection(cc, sec.duesEnd, [body.counterparty, body.person || "Rajeev", body.direction || "To Receive (Asset)", tot, 0, tot, body.notes || "Added via App"]);
     return jsonOut({ ok: true });
   }
 
@@ -185,16 +280,8 @@ function doPost(e) {
 
   if (action === "updateInvestment") {
     const sav = ss.getSheetByName("Savings & Investments");
-    if (body.ppf !== undefined) {
-      sav.getRange("B8").setValue(Number(body.ppf));
-      sav.getRange("D8").setValue(Number(body.ppf));
-      sav.getRange("C37").setValue(Number(body.ppf));
-    }
-    if (body.iBricx !== undefined) {
-      sav.getRange("B9").setValue(Number(body.iBricx));
-      sav.getRange("D9").setValue(Number(body.iBricx));
-      sav.getRange("C38").setValue(Number(body.iBricx));
-    }
+    if (body.ppf !== undefined) { sav.getRange("B8").setValue(Number(body.ppf)); sav.getRange("D8").setValue(Number(body.ppf)); }
+    if (body.iBricx !== undefined) { sav.getRange("B9").setValue(Number(body.iBricx)); sav.getRange("D9").setValue(Number(body.iBricx)); }
     return jsonOut({ ok: true });
   }
 
@@ -354,11 +441,11 @@ function handleConfirmAndApply(ss, body) {
 }
 
 function recalcLiquidSummary(sav) {
-  const rows = sav.getRange(16, 1, 5, 4).getValues();
+  const banks = parseSavSections(sav).banks;
   let raj = 0, ruc = 0;
-  rows.forEach(r => {
-    const val = Number(String(r[3]).replace(/[^\d.-]/g, "")) || 0;
-    if (/rajeev/i.test(String(r[0]))) raj += val;
+  banks.forEach(b => {
+    const val = Number(String(b.cols[3]).replace(/[^\d.-]/g, "")) || 0;
+    if (/rajeev/i.test(String(b.cols[0]))) raj += val;
     else ruc += val;
   });
   sav.getRange("B6").setValue(raj);

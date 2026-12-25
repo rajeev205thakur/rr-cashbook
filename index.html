@@ -318,7 +318,7 @@ function render() {
       </div>
 
       <div class="card">
-        <div class="card-hdr"><h3>Monthly Recurring Commitments</h3><span class="badge">4th & 5th</span></div>
+        <div class="card-hdr"><h3>Monthly & LIC Commitments</h3><button class="mini-btn" onclick="openAddCommitment()">+ Add</button></div>
         ${DATA.commitments.map(c => {
           const r = c.cols;
           return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[1])} (${esc(r[0])})</div><div class="tx-sub">${esc(r[3])} • ${esc(r[4])}</div></div><div class="tx-right"><div class="tx-amt warn">${inr(r[2])}</div><div class="tx-sub">${esc(r[5])}</div></div></div>`;
@@ -333,7 +333,7 @@ function render() {
     const wallets = DATA.wallets.filter(w => /amazon/i.test(w.cols[1]) && matchOwner(w.cols[0]));
     el.innerHTML = ownerChips() + `
       <div class="card">
-        <div class="card-hdr"><h3>Credit Cards (${cards.length})</h3><span class="badge">Avail ${inr(k.totalCCAvailable)}</span></div>
+        <div class="card-hdr"><h3>Credit Cards (${cards.length})</h3><div style="display:flex;gap:6px;align-items:center"><span class="badge">Avail ${inr(k.totalCCAvailable)}</span><button class="mini-btn" onclick="openAddCC()">+ Card</button></div></div>
         ${cards.map(x => {
           const c = x.cols;
           const lim = Number(c[3]) || 1, used = Number(c[5]) || 0, pct = Math.min(100, Math.round((used / lim) * 100));
@@ -349,7 +349,7 @@ function render() {
       </div>
 
       <div class="card">
-        <div class="card-hdr"><h3>Bank Accounts & Wallets</h3><span class="badge">${inr(k.liquidSavings)}</span></div>
+        <div class="card-hdr"><h3>Bank Accounts & Wallets</h3><div style="display:flex;gap:6px;align-items:center"><span class="badge">${inr(k.liquidSavings)}</span><button class="mini-btn" onclick="openAddBank()">+ Bank</button></div></div>
         ${banks.map(x => {
           const b = x.cols;
           const bal = Number(String(b[3]).replace(/[^\d.-]/g,"")) || 0;
@@ -440,7 +440,7 @@ function render() {
         <div class="kpi" onclick="openDuesSplit()"><div class="lbl">Total Payable (Vikash) ›</div><div class="val neg">${inr(k.totalPayable)}</div></div>
       </div>
       <div class="card">
-        <div class="card-hdr"><h3>Pay & Dues (Active)</h3><button class="mini-btn" onclick="openAddDueTx()">+ Record</button></div>
+        <div class="card-hdr"><h3>Pay & Dues (Active)</h3><div style="display:flex;gap:6px"><button class="mini-btn" onclick="openAddDueParty()">+ New Party</button><button class="mini-btn" onclick="openAddDueTx()">+ Record</button></div></div>
         ${ld.map(x => {
           const r = x.cols;
           const isRec = /receive/i.test(r[2]);
@@ -505,8 +505,29 @@ function openPortfolioSplit() {
       <div class="detail-box"><div class="tx-sub">Rajeev Receivables / Payable</div><div class="tx-amt">${inr(rRec)} / <span class="neg">${inr(k.totalPayable)}</span></div></div>
       <div class="detail-box"><div class="tx-sub">Ruchi Receivables / CC Used</div><div class="tx-amt">${inr(uRec)} / <span class="neg">${inr(uCC)}</span></div></div>
     </div>
-    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+    <div class="btn-row"><button class="btn btn-sec" onclick="openAddFD()">+ Add FD</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
   `);
+}
+
+function openAddFD() {
+  const today = new Date().toISOString().slice(0,10);
+  openModal(`<h3>Add New Fixed Deposit</h3><div class="fld"><label>Owner</label><select id="fdPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>FD Account No.</label><input id="fdNo" placeholder="e.g. 26300..." /></div><div class="fld"><label>Open Date</label><input id="fdDt" type="date" value="${today}" /></div><div class="fld"><label>Principal (INR)</label><input id="fdAmt" type="number" step="0.01" /></div><div class="fld"><label>ROI (%)</label><input id="fdRoi" type="number" step="0.01" value="8.25" /></div><div class="fld"><label>Notes</label><input id="fdNt" placeholder="e.g. Suryoday 5Y FD" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addFD',person:document.getElementById('fdPer').value,fdNo:document.getElementById('fdNo').value,openDate:document.getElementById('fdDt').value,principal:document.getElementById('fdAmt').value,roi:document.getElementById('fdRoi').value,notes:document.getElementById('fdNt').value})">Save FD</button></div>`);
+}
+
+function openAddBank() {
+  openModal(`<h3>Add Bank Account</h3><div class="fld"><label>Owner</label><select id="abPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Bank & Account No.</label><input id="abName" placeholder="e.g. HDFC (1234)" /></div><div class="fld"><label>IFSC Code</label><input id="abIfsc" placeholder="e.g. HDFC0000404" /></div><div class="fld"><label>Opening Balance (INR)</label><input id="abBal" type="number" step="0.01" value="0" /></div><div class="fld"><label>Notes</label><input id="abNt" placeholder="Active Savings" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addBank',person:document.getElementById('abPer').value,bankName:document.getElementById('abName').value,ifsc:document.getElementById('abIfsc').value,balance:document.getElementById('abBal').value,notes:document.getElementById('abNt').value})">Save Bank</button></div>`);
+}
+
+function openAddCC() {
+  openModal(`<h3>Add Credit Card</h3><div class="fld"><label>Owner</label><select id="acPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Bank / Card Name</label><input id="acBank" placeholder="e.g. HDFC Millennia" /></div><div class="fld"><label>Last 4 Digits</label><input id="acL4" placeholder="1234" /></div><div class="fld"><label>Total Limit (INR)</label><input id="acLim" type="number" step="0.01" /></div><div class="fld"><label>Available Limit (INR)</label><input id="acAv" type="number" step="0.01" /></div><div class="fld"><label>Current Bill Due (INR)</label><input id="acDue" type="number" step="0.01" value="0" /></div><div class="fld"><label>Due Date / Notes</label><input id="acNt" placeholder="e.g. Due 15th" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addCreditCard',person:document.getElementById('acPer').value,bank:document.getElementById('acBank').value,last4:document.getElementById('acL4').value,limit:document.getElementById('acLim').value,available:document.getElementById('acAv').value,due:document.getElementById('acDue').value,notes:document.getElementById('acNt').value})">Save Card</button></div>`);
+}
+
+function openAddCommitment() {
+  openModal(`<h3>Add LIC / Recurring Commitment</h3><div class="fld"><label>Owner</label><select id="cmPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Policy / Item Name</label><input id="cmName" placeholder="e.g. LIC Policy 1 / SIP" /></div><div class="fld"><label>Amount (INR)</label><input id="cmAmt" type="number" step="0.01" /></div><div class="fld"><label>Frequency</label><select id="cmFreq"><option>Yearly</option><option>Half-Yearly</option><option>Quarterly</option><option>Monthly</option></select></div><div class="fld"><label>Due Date / Day</label><input id="cmDay" placeholder="e.g. 15-Mar / 5th of month" /></div><div class="fld"><label>Type</label><select id="cmType"><option>Insurance / LIC</option><option>Investment</option><option>Expense</option><option>Loan EMI</option></select></div><div class="fld"><label>Notes</label><input id="cmNt" placeholder="Policy No. / Remarks" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addCommitment',person:document.getElementById('cmPer').value,name:document.getElementById('cmName').value,amount:document.getElementById('cmAmt').value,frequency:document.getElementById('cmFreq').value,dueDay:document.getElementById('cmDay').value,type:document.getElementById('cmType').value,notes:document.getElementById('cmNt').value})">Save Commitment</button></div>`);
+}
+
+function openAddDueParty() {
+  openModal(`<h3>Add New Dues Party</h3><div class="fld"><label>Person / Counterparty Name</label><input id="dpName" placeholder="e.g. Rahul / Friend" /></div><div class="fld"><label>Owner</label><select id="dpPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Direction</label><select id="dpDir"><option>To Receive (Asset)</option><option>To Give (Liability)</option></select></div><div class="fld"><label>Total Amount (INR)</label><input id="dpTot" type="number" step="0.01" /></div><div class="fld"><label>Notes</label><input id="dpNt" placeholder="Reason / EMI details" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addDueParty',counterparty:document.getElementById('dpName').value,person:document.getElementById('dpPer').value,direction:document.getElementById('dpDir').value,total:document.getElementById('dpTot').value,notes:document.getElementById('dpNt').value})">Add Party</button></div>`);
 }
 
 function openDuesSplit() {
@@ -520,8 +541,29 @@ function openDuesSplit() {
       <div class="detail-box"><div class="tx-sub">Rajeev Payable (Vikash)</div><div class="tx-amt neg">${inr(DATA.kpis.totalPayable)}</div></div>
       <div class="detail-box"><div class="tx-sub">Ruchi Payable</div><div class="tx-amt">₹0</div></div>
     </div>
-    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+    <div class="btn-row"><button class="btn btn-sec" onclick="openAddFD()">+ Add FD</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
   `);
+}
+
+function openAddFD() {
+  const today = new Date().toISOString().slice(0,10);
+  openModal(`<h3>Add New Fixed Deposit</h3><div class="fld"><label>Owner</label><select id="fdPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>FD Account No.</label><input id="fdNo" placeholder="e.g. 26300..." /></div><div class="fld"><label>Open Date</label><input id="fdDt" type="date" value="${today}" /></div><div class="fld"><label>Principal (INR)</label><input id="fdAmt" type="number" step="0.01" /></div><div class="fld"><label>ROI (%)</label><input id="fdRoi" type="number" step="0.01" value="8.25" /></div><div class="fld"><label>Notes</label><input id="fdNt" placeholder="e.g. Suryoday 5Y FD" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addFD',person:document.getElementById('fdPer').value,fdNo:document.getElementById('fdNo').value,openDate:document.getElementById('fdDt').value,principal:document.getElementById('fdAmt').value,roi:document.getElementById('fdRoi').value,notes:document.getElementById('fdNt').value})">Save FD</button></div>`);
+}
+
+function openAddBank() {
+  openModal(`<h3>Add Bank Account</h3><div class="fld"><label>Owner</label><select id="abPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Bank & Account No.</label><input id="abName" placeholder="e.g. HDFC (1234)" /></div><div class="fld"><label>IFSC Code</label><input id="abIfsc" placeholder="e.g. HDFC0000404" /></div><div class="fld"><label>Opening Balance (INR)</label><input id="abBal" type="number" step="0.01" value="0" /></div><div class="fld"><label>Notes</label><input id="abNt" placeholder="Active Savings" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addBank',person:document.getElementById('abPer').value,bankName:document.getElementById('abName').value,ifsc:document.getElementById('abIfsc').value,balance:document.getElementById('abBal').value,notes:document.getElementById('abNt').value})">Save Bank</button></div>`);
+}
+
+function openAddCC() {
+  openModal(`<h3>Add Credit Card</h3><div class="fld"><label>Owner</label><select id="acPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Bank / Card Name</label><input id="acBank" placeholder="e.g. HDFC Millennia" /></div><div class="fld"><label>Last 4 Digits</label><input id="acL4" placeholder="1234" /></div><div class="fld"><label>Total Limit (INR)</label><input id="acLim" type="number" step="0.01" /></div><div class="fld"><label>Available Limit (INR)</label><input id="acAv" type="number" step="0.01" /></div><div class="fld"><label>Current Bill Due (INR)</label><input id="acDue" type="number" step="0.01" value="0" /></div><div class="fld"><label>Due Date / Notes</label><input id="acNt" placeholder="e.g. Due 15th" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addCreditCard',person:document.getElementById('acPer').value,bank:document.getElementById('acBank').value,last4:document.getElementById('acL4').value,limit:document.getElementById('acLim').value,available:document.getElementById('acAv').value,due:document.getElementById('acDue').value,notes:document.getElementById('acNt').value})">Save Card</button></div>`);
+}
+
+function openAddCommitment() {
+  openModal(`<h3>Add LIC / Recurring Commitment</h3><div class="fld"><label>Owner</label><select id="cmPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Policy / Item Name</label><input id="cmName" placeholder="e.g. LIC Policy 1 / SIP" /></div><div class="fld"><label>Amount (INR)</label><input id="cmAmt" type="number" step="0.01" /></div><div class="fld"><label>Frequency</label><select id="cmFreq"><option>Yearly</option><option>Half-Yearly</option><option>Quarterly</option><option>Monthly</option></select></div><div class="fld"><label>Due Date / Day</label><input id="cmDay" placeholder="e.g. 15-Mar / 5th of month" /></div><div class="fld"><label>Type</label><select id="cmType"><option>Insurance / LIC</option><option>Investment</option><option>Expense</option><option>Loan EMI</option></select></div><div class="fld"><label>Notes</label><input id="cmNt" placeholder="Policy No. / Remarks" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addCommitment',person:document.getElementById('cmPer').value,name:document.getElementById('cmName').value,amount:document.getElementById('cmAmt').value,frequency:document.getElementById('cmFreq').value,dueDay:document.getElementById('cmDay').value,type:document.getElementById('cmType').value,notes:document.getElementById('cmNt').value})">Save Commitment</button></div>`);
+}
+
+function openAddDueParty() {
+  openModal(`<h3>Add New Dues Party</h3><div class="fld"><label>Person / Counterparty Name</label><input id="dpName" placeholder="e.g. Rahul / Friend" /></div><div class="fld"><label>Owner</label><select id="dpPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Direction</label><select id="dpDir"><option>To Receive (Asset)</option><option>To Give (Liability)</option></select></div><div class="fld"><label>Total Amount (INR)</label><input id="dpTot" type="number" step="0.01" /></div><div class="fld"><label>Notes</label><input id="dpNt" placeholder="Reason / EMI details" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addDueParty',counterparty:document.getElementById('dpName').value,person:document.getElementById('dpPer').value,direction:document.getElementById('dpDir').value,total:document.getElementById('dpTot').value,notes:document.getElementById('dpNt').value})">Add Party</button></div>`);
 }
 
 function openExpenseBreakdown() {
@@ -555,8 +597,29 @@ function openFDModal() {
       const f = x.cols;
       return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(f[1])} • FD ${esc(f[0])}</div><div class="tx-sub">Opened ${esc(f[2])} • ${esc(f[5])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(f[3])}</div><div class="tx-sub">${esc(f[4])}</div></div></div>`;
     }).join("")}
-    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+    <div class="btn-row"><button class="btn btn-sec" onclick="openAddFD()">+ Add FD</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
   `);
+}
+
+function openAddFD() {
+  const today = new Date().toISOString().slice(0,10);
+  openModal(`<h3>Add New Fixed Deposit</h3><div class="fld"><label>Owner</label><select id="fdPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>FD Account No.</label><input id="fdNo" placeholder="e.g. 26300..." /></div><div class="fld"><label>Open Date</label><input id="fdDt" type="date" value="${today}" /></div><div class="fld"><label>Principal (INR)</label><input id="fdAmt" type="number" step="0.01" /></div><div class="fld"><label>ROI (%)</label><input id="fdRoi" type="number" step="0.01" value="8.25" /></div><div class="fld"><label>Notes</label><input id="fdNt" placeholder="e.g. Suryoday 5Y FD" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addFD',person:document.getElementById('fdPer').value,fdNo:document.getElementById('fdNo').value,openDate:document.getElementById('fdDt').value,principal:document.getElementById('fdAmt').value,roi:document.getElementById('fdRoi').value,notes:document.getElementById('fdNt').value})">Save FD</button></div>`);
+}
+
+function openAddBank() {
+  openModal(`<h3>Add Bank Account</h3><div class="fld"><label>Owner</label><select id="abPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Bank & Account No.</label><input id="abName" placeholder="e.g. HDFC (1234)" /></div><div class="fld"><label>IFSC Code</label><input id="abIfsc" placeholder="e.g. HDFC0000404" /></div><div class="fld"><label>Opening Balance (INR)</label><input id="abBal" type="number" step="0.01" value="0" /></div><div class="fld"><label>Notes</label><input id="abNt" placeholder="Active Savings" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addBank',person:document.getElementById('abPer').value,bankName:document.getElementById('abName').value,ifsc:document.getElementById('abIfsc').value,balance:document.getElementById('abBal').value,notes:document.getElementById('abNt').value})">Save Bank</button></div>`);
+}
+
+function openAddCC() {
+  openModal(`<h3>Add Credit Card</h3><div class="fld"><label>Owner</label><select id="acPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Bank / Card Name</label><input id="acBank" placeholder="e.g. HDFC Millennia" /></div><div class="fld"><label>Last 4 Digits</label><input id="acL4" placeholder="1234" /></div><div class="fld"><label>Total Limit (INR)</label><input id="acLim" type="number" step="0.01" /></div><div class="fld"><label>Available Limit (INR)</label><input id="acAv" type="number" step="0.01" /></div><div class="fld"><label>Current Bill Due (INR)</label><input id="acDue" type="number" step="0.01" value="0" /></div><div class="fld"><label>Due Date / Notes</label><input id="acNt" placeholder="e.g. Due 15th" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addCreditCard',person:document.getElementById('acPer').value,bank:document.getElementById('acBank').value,last4:document.getElementById('acL4').value,limit:document.getElementById('acLim').value,available:document.getElementById('acAv').value,due:document.getElementById('acDue').value,notes:document.getElementById('acNt').value})">Save Card</button></div>`);
+}
+
+function openAddCommitment() {
+  openModal(`<h3>Add LIC / Recurring Commitment</h3><div class="fld"><label>Owner</label><select id="cmPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Policy / Item Name</label><input id="cmName" placeholder="e.g. LIC Policy 1 / SIP" /></div><div class="fld"><label>Amount (INR)</label><input id="cmAmt" type="number" step="0.01" /></div><div class="fld"><label>Frequency</label><select id="cmFreq"><option>Yearly</option><option>Half-Yearly</option><option>Quarterly</option><option>Monthly</option></select></div><div class="fld"><label>Due Date / Day</label><input id="cmDay" placeholder="e.g. 15-Mar / 5th of month" /></div><div class="fld"><label>Type</label><select id="cmType"><option>Insurance / LIC</option><option>Investment</option><option>Expense</option><option>Loan EMI</option></select></div><div class="fld"><label>Notes</label><input id="cmNt" placeholder="Policy No. / Remarks" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addCommitment',person:document.getElementById('cmPer').value,name:document.getElementById('cmName').value,amount:document.getElementById('cmAmt').value,frequency:document.getElementById('cmFreq').value,dueDay:document.getElementById('cmDay').value,type:document.getElementById('cmType').value,notes:document.getElementById('cmNt').value})">Save Commitment</button></div>`);
+}
+
+function openAddDueParty() {
+  openModal(`<h3>Add New Dues Party</h3><div class="fld"><label>Person / Counterparty Name</label><input id="dpName" placeholder="e.g. Rahul / Friend" /></div><div class="fld"><label>Owner</label><select id="dpPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Direction</label><select id="dpDir"><option>To Receive (Asset)</option><option>To Give (Liability)</option></select></div><div class="fld"><label>Total Amount (INR)</label><input id="dpTot" type="number" step="0.01" /></div><div class="fld"><label>Notes</label><input id="dpNt" placeholder="Reason / EMI details" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addDueParty',counterparty:document.getElementById('dpName').value,person:document.getElementById('dpPer').value,direction:document.getElementById('dpDir').value,total:document.getElementById('dpTot').value,notes:document.getElementById('dpNt').value})">Add Party</button></div>`);
 }
 
 function openPPFModal() {
