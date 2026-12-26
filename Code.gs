@@ -96,14 +96,12 @@ function doGet(e) {
     const ldLedger = ld.getRange(Math.max(20, ldLast - 49), 1, Math.min(50, ldLast - 19), 10).getValues()
       .map((r, i) => ({ rowNumber: Math.max(20, ldLast - 49) + i, cols: r })).filter(x => x.cols[0]).reverse();
 
-    // Dynamic section parsing on Savings & Investments
     const savSections = parseSavSections(sav);
     const bankAccounts = savSections.banks;
     const activeFDs = savSections.fds;
     const bankCash = bankAccounts.reduce((s, r) => s + (Number(String(r.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0);
     const totalFDs = activeFDs.reduce((s, r) => s + (Number(String(r.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0) || 900000;
 
-    // Dynamic section parsing on Credit Cards & EMIs
     const ccSections = parseCCSections(ccSheet);
     const creditCards = ccSections.cards;
     const wallets = ccSections.wallets;
@@ -116,14 +114,12 @@ function doGet(e) {
     const activeLenDen = ccSections.dues;
 
     const walletCash = wallets.filter(w => /amazon/i.test(String(w.cols[1]))).reduce((s, w) => s + (Number(w.cols[2]) || 0), 0);
-    const baseGainRuchi = (wallets.find(w => /ruchi/i.test(w.cols[0]) && /fd/i.test(w.cols[1]))?.cols[2]) || 4580.71;
-    const baseGainRajeev = (wallets.find(w => /rajeev/i.test(w.cols[0]) && /fd/i.test(w.cols[1]))?.cols[2]) || 6330.14;
     const baseDate = new Date("2026-12-25T00:00:00+05:30");
     const daysElapsed = Math.max(0, Math.floor((new Date() - baseDate) / 86400000));
-    const fdGains = Number((Number(baseGainRuchi) + Number(baseGainRajeev) + (daysElapsed * (totalFDs * 0.0825 / 365))).toFixed(2));
+    const fdGains = Number((10910.85 + (daysElapsed * (totalFDs * 0.0825 / 365))).toFixed(2));
     const totalLiquidCash = bankCash + walletCash;
-    const ppfTotal = Number(sav.getRange("D8").getValue()) || 30573;
-    const iBricxTotal = Number(sav.getRange("D9").getValue()) || 11890;
+    const ppfTotal = savSections.ppfVal || 30573;
+    const iBricxTotal = savSections.ibricxVal || 11890;
 
     const totalCCLimit = creditCards.reduce((s, c) => s + (Number(c.cols[3]) || 0), 0);
     const totalCCAvail = creditCards.reduce((s, c) => s + (Number(c.cols[4]) || 0), 0);
@@ -186,9 +182,14 @@ function doGet(e) {
 
 function parseSavSections(sav) {
   const vals = sav.getDataRange().getValues();
-  let mode = "", banks = [], fds = [], banksEnd = 20, fdsEnd = 33;
+  let mode = "", banks = [], fds = [], banksEnd = 16, fdsEnd = 29;
+  let liquidRow = 4, fdSumRow = 5, ppfRow = 6, ibricxRow = 7, ppfVal = 0, ibricxVal = 0;
   for (let i = 0; i < vals.length; i++) {
     const a = String(vals[i][0] || "").trim();
+    if (/liquid bank/i.test(a)) liquidRow = i + 1;
+    if (/fixed deposits\s*\(active\)/i.test(a)) fdSumRow = i + 1;
+    if (/public provident fund/i.test(a)) { ppfRow = i + 1; ppfVal = Number(String(vals[i][3]).replace(/[^\d.-]/g, "")) || 0; }
+    if (/ibricx|iwebricks/i.test(a) && i < 12) { ibricxRow = i + 1; ibricxVal = Number(String(vals[i][3]).replace(/[^\d.-]/g, "")) || 0; }
     if (/2\.\s*bank savings/i.test(a)) { mode = "BANKS_HDR"; continue; }
     if (/3\.\s*suryoday/i.test(a)) { mode = "FDS_HDR"; continue; }
     if (/4\.\s*ppf/i.test(a)) { mode = ""; continue; }
@@ -204,7 +205,7 @@ function parseSavSections(sav) {
       fdsEnd = i + 1;
     }
   }
-  return { banks, fds, banksEnd, fdsEnd };
+  return { banks, fds, banksEnd, fdsEnd, liquidRow, fdSumRow, ppfRow, ibricxRow, ppfVal, ibricxVal };
 }
 
 function parseCCSections(ccSheet) {
@@ -274,9 +275,12 @@ function doPost(e) {
     const sav = ss.getSheetByName("Savings & Investments");
     const sec = parseSavSections(sav);
     insertRowInSection(sav, sec.fdsEnd, [body.fdNo || "NEW-FD", body.person || "Rajeev", body.openDate || "", Number(body.principal) || 0, (body.roi || "8.25") + "%", "Active", body.notes || "Added via App"]);
-    const updated = parseSavSections(sav).fds;
-    const sumFD = updated.reduce((s, r) => s + (Number(String(r.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0);
-    sav.getRange("D7").setValue(sumFD);
+    const updated = parseSavSections(sav);
+    const fStart = updated.fds.length ? updated.fds[0].rowNumber : 20;
+    const fEnd = updated.fdsEnd || 29;
+    sav.getRange(updated.fdSumRow, 2).setFormula(`=SUMIF(B${fStart}:B${fEnd},"Rajeev",D${fStart}:D${fEnd})`);
+    sav.getRange(updated.fdSumRow, 3).setFormula(`=SUMIF(B${fStart}:B${fEnd},"Ruchi",D${fStart}:D${fEnd})`);
+    sav.getRange(updated.fdSumRow, 4).setFormula(`=B${updated.fdSumRow}+C${updated.fdSumRow}`);
     return jsonOut({ ok: true });
   }
 
@@ -339,8 +343,12 @@ function doPost(e) {
     if (body.sheetName === "Savings & Investments") {
       if (body.kind === "bank") recalcLiquidSummary(sh);
       if (body.kind === "fd") {
-        const sumFD = parseSavSections(sh).fds.reduce((s, x) => s + (Number(String(x.cols[3]).replace(/[^\d.-]/g, "")) || 0), 0);
-        sh.getRange("D7").setValue(sumFD);
+        const updated = parseSavSections(sh);
+        const fStart = updated.fds.length ? updated.fds[0].rowNumber : 20;
+        const fEnd = updated.fdsEnd || 29;
+        sh.getRange(updated.fdSumRow, 2).setFormula(`=SUMIF(B${fStart}:B${fEnd},"Rajeev",D${fStart}:D${fEnd})`);
+        sh.getRange(updated.fdSumRow, 3).setFormula(`=SUMIF(B${fStart}:B${fEnd},"Ruchi",D${fStart}:D${fEnd})`);
+        sh.getRange(updated.fdSumRow, 4).setFormula(`=B${updated.fdSumRow}+C${updated.fdSumRow}`);
       }
     }
     return jsonOut({ ok: true });
@@ -357,8 +365,9 @@ function doPost(e) {
 
   if (action === "updateInvestment") {
     const sav = ss.getSheetByName("Savings & Investments");
-    if (body.ppf !== undefined) { sav.getRange("B8").setValue(Number(body.ppf)); sav.getRange("D8").setValue(Number(body.ppf)); }
-    if (body.iBricx !== undefined) { sav.getRange("B9").setValue(Number(body.iBricx)); sav.getRange("D9").setValue(Number(body.iBricx)); }
+    const sec = parseSavSections(sav);
+    if (body.ppf !== undefined) { sav.getRange(sec.ppfRow, 2).setValue(Number(body.ppf)); sav.getRange(sec.ppfRow, 4).setFormula(`=B${sec.ppfRow}+C${sec.ppfRow}`); }
+    if (body.iBricx !== undefined) { sav.getRange(sec.ibricxRow, 2).setValue(Number(body.iBricx)); sav.getRange(sec.ibricxRow, 4).setFormula(`=B${sec.ibricxRow}+C${sec.ibricxRow}`); }
     return jsonOut({ ok: true });
   }
 
@@ -524,9 +533,10 @@ function handleConfirmAndApply(ss, body) {
   } else if (targetType === "PPF / FD Transfer") {
     if (/ppf/i.test(remarks + " " + String(body.category || ""))) {
       const sav = ss.getSheetByName("Savings & Investments");
-      const curPpf = Number(sav.getRange("D8").getValue()) || 0;
-      sav.getRange("B8").setValue(curPpf + amt);
-      sav.getRange("D8").setValue(curPpf + amt);
+      const sec = parseSavSections(sav);
+      const curPpf = sec.ppfVal || 0;
+      sav.getRange(sec.ppfRow, 2).setValue(curPpf + amt);
+      sav.getRange(sec.ppfRow, 4).setFormula(`=B${sec.ppfRow}+C${sec.ppfRow}`);
     }
   } else if (targetType === "Len-Den Received" || targetType === "Len-Den Given") {
     const ld = ss.getSheetByName("Personal Len-Den");
@@ -575,11 +585,12 @@ function handleConfirmAndApply(ss, body) {
 
 function recalcLiquidSummary(sav) {
   const sec = parseSavSections(sav);
-  const bStart = sec.banks.length ? sec.banks[0].rowNumber : 16;
-  const bEnd = sec.banksEnd || 20;
-  sav.getRange("B6").setFormula(`=SUMIF(A${bStart}:A${bEnd},"Rajeev",D${bStart}:D${bEnd})`);
-  sav.getRange("C6").setFormula(`=SUMIF(A${bStart}:A${bEnd},"Ruchi",D${bStart}:D${bEnd})`);
-  sav.getRange("D6").setFormula("=B6+C6");
+  const bStart = sec.banks.length ? sec.banks[0].rowNumber : 13;
+  const bEnd = sec.banksEnd || 16;
+  const r = sec.liquidRow || 4;
+  sav.getRange(r, 2).setFormula(`=SUMIF(A${bStart}:A${bEnd},"Rajeev",D${bStart}:D${bEnd})`);
+  sav.getRange(r, 3).setFormula(`=SUMIF(A${bStart}:A${bEnd},"Ruchi",D${bStart}:D${bEnd})`);
+  sav.getRange(r, 4).setFormula(`=B${r}+C${r}`);
 }
 
 function jsonOut(obj) {

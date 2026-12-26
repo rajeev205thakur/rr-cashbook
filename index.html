@@ -573,8 +573,12 @@ function openPortfolioSplit() {
   const k = DATA.kpis;
   const rCash = DATA.bankAccounts.filter(b => /rajeev/i.test(b.cols[0])).reduce((s,b)=>s+(Number(String(b.cols[3]).replace(/[^\d.-]/g,""))||0),0) + (Number(DATA.wallets[3]?.cols?.[2])||0);
   const uCash = k.liquidSavings - rCash;
+  const rFD = DATA.activeFDsList.filter(f => /rajeev/i.test(f.cols[1])).reduce((s,f)=>s+(Number(String(f.cols[3]).replace(/[^\d.-]/g,""))||0),0);
+  const uFD = k.activeFDs - rFD;
   const rRec = DATA.activeDues.filter(d => /rajeev/i.test(d.cols[1]) && /receive/i.test(d.cols[2])).reduce((s,d)=>s+(Number(d.cols[5])||0),0);
   const uRec = k.totalReceivable - rRec;
+  const rPay = DATA.activeDues.filter(d => /rajeev/i.test(d.cols[1]) && !/receive/i.test(d.cols[2])).reduce((s,d)=>s+(Number(d.cols[5])||0),0);
+  const uPay = k.totalPayable - rPay;
   const rCC = DATA.creditCards.filter(c => /rajeev/i.test(c.cols[0])).reduce((s,c)=>s+(Number(c.cols[5])||0),0);
   const uCC = k.totalCCUsed - rCC;
   const extraFdGain = Math.max(0, (k.fdAccruedGains || 10910.85) - 10910.85);
@@ -583,11 +587,12 @@ function openPortfolioSplit() {
     <div class="detail-grid">
       <div class="detail-box"><div class="tx-sub">Rajeev Cash + Wallet</div><div class="tx-amt pos">${inr(rCash)}</div></div>
       <div class="detail-box"><div class="tx-sub">Ruchi Cash + Wallet</div><div class="tx-amt pos">${inr(uCash)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Rajeev FDs + PPF + iBricx</div><div class="tx-amt gold">${inr(450000 + 6330.14 + (extraFdGain/2) + k.ppfTotal + k.iBricxTotal)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Ruchi FDs + Gains</div><div class="tx-amt gold">${inr(450000 + 4580.71 + (extraFdGain/2))}</div></div>
-      <div class="detail-box"><div class="tx-sub">Rajeev Receivables / Payable</div><div class="tx-amt">${inr(rRec)} / <span class="neg">${inr(k.totalPayable)}</span></div></div>
-      <div class="detail-box"><div class="tx-sub">Ruchi Receivables / CC Used</div><div class="tx-amt">${inr(uRec)} / <span class="neg">${inr(uCC)}</span></div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev FDs + PPF + iBricx</div><div class="tx-amt gold">${inr(rFD + 6330.14 + (extraFdGain/2) + k.ppfTotal + k.iBricxTotal)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi FDs + Gains</div><div class="tx-amt gold">${inr(uFD + 4580.71 + (extraFdGain/2))}</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev Recv / Payable</div><div class="tx-amt">${inr(rRec)} / <span class="neg">${inr(rPay)}</span></div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Recv / Payable</div><div class="tx-amt">${inr(uRec)} / <span class="neg">${inr(uPay)}</span></div></div>
     </div>
+    <div class="tx-sub" style="margin-bottom:8px">CC Utilized: Rajeev <b>${inr(rCC)}</b> • Ruchi <b>${inr(uCC)}</b></div>
     <div class="btn-row"><button class="btn btn-sec" onclick="openAddFD()">+ Add FD</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
   `);
 }
@@ -616,13 +621,15 @@ function openAddDueParty() {
 function openDuesSplit() {
   const rRec = DATA.activeDues.filter(d => /rajeev/i.test(d.cols[1]) && /receive/i.test(d.cols[2])).reduce((s,d)=>s+(Number(d.cols[5])||0),0);
   const uRec = DATA.kpis.totalReceivable - rRec;
+  const rPay = DATA.activeDues.filter(d => /rajeev/i.test(d.cols[1]) && !/receive/i.test(d.cols[2])).reduce((s,d)=>s+(Number(d.cols[5])||0),0);
+  const uPay = DATA.kpis.totalPayable - rPay;
   openModal(`
     <h3>Dues Split — Rajeev vs Ruchi</h3>
     <div class="detail-grid">
       <div class="detail-box"><div class="tx-sub">Rajeev To Receive</div><div class="tx-amt pos">${inr(rRec)}</div></div>
       <div class="detail-box"><div class="tx-sub">Ruchi To Receive</div><div class="tx-amt pos">${inr(uRec)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Rajeev Payable (Vikash)</div><div class="tx-amt neg">${inr(DATA.kpis.totalPayable)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Ruchi Payable</div><div class="tx-amt">₹0</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev Payable</div><div class="tx-amt neg">${inr(rPay)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Payable</div><div class="tx-amt neg">${inr(uPay)}</div></div>
     </div>
     <div class="btn-row"><button class="btn btn-sec" onclick="openAddFD()">+ Add FD</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
   `);
@@ -763,7 +770,7 @@ function smartGuess(c) {
 
   let category = isCred ? "Business / Freelance (44ADA)" : "Personal Expense";
   if (/petrol|diesel|fuel|hpcl|bpcl|iocl|indian oil|bharat petroleum|shell|nayara|pump/i.test(txt)) category = "Fuel & Vehicle";
-  else if (/swiggy|zomato|blinkit|zepto|instamart|bigbasket|dmart|grocer|supermarket|kirana|restaurant|cafe|hotel|tea|coffee|bakery|pizza|dominos|kfc/i.test(txt)) category = "Groceries & Dining";
+  else if (/swiggy|zomato|blinkit|zepto|instamart|bigbasket|dmart|grocer|supermarket|kirana|restaurant|cafe|hotel|tea|coffee|bakery|pizza|dominos|kfc|lunch|dinner|breakfast|snacks|food/i.test(txt)) category = "Groceries & Dining";
   else if (/uber|ola|rapido|irctc|rail|indigo|air india|flight|metro|bus|fastag|toll|parking/i.test(txt)) category = "Travel";
   else if (/apollo|pharma|medplus|1mg|netmeds|hospital|clinic|doctor|diagnostic|lab|medical|chemist/i.test(txt)) category = "Medical";
   else if (/jio|airtel|vi\b|vodafone|bsnl|electricity|mpcz|bescom|tata power|gas|indane|bharatgas|broadband|wifi|fiber|recharge|dth/i.test(txt)) category = "Rent & Bills";
