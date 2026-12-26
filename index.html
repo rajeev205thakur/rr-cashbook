@@ -171,7 +171,8 @@ const BASELINE = {
   ]
 };
 
-const inr = n => { const v = Number(String(n ?? 0).replace(/[^\d.-]/g, "")); return "₹" + (isFinite(v) ? v : 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
+const inr = n => { const v = Number(String(n ?? 0).replace(/[^\d.-]/g, "")); const val = isFinite(v) ? v : 0; const hasDec = Math.abs(val % 1) > 0.001; return "₹" + val.toLocaleString("en-IN", { minimumFractionDigits: hasDec ? 2 : 0, maximumFractionDigits: 2 }); };
+const fmtDt = s => { const str = String(s || ""); return /^\d{4}-\d{2}-\d{2}T/.test(str) ? str.slice(0, 10) : str; };
 const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
 
 function computeLiveFdGain() {
@@ -365,7 +366,7 @@ function render() {
           const b = x.cols;
           const bal = Number(String(b[3]).replace(/[^\d.-]/g,"")) || 0;
           return `<div class="tx-row clickable" onclick='openBankDetail(${x.rowNumber}, ${JSON.stringify(b).replace(/'/g,"&#39;")})'>
-            <div class="tx-left"><div class="tx-title">${esc(b[0])} • ${esc(b[1])}</div><div class="tx-sub">${esc(b[5])} • ${esc(b[4])} • Tap to edit ›</div></div>
+            <div class="tx-left"><div class="tx-title">${esc(b[0])} • ${esc(b[1])}</div><div class="tx-sub">${esc(b[5])} • ${esc(fmtDt(b[4]))} • Tap to edit ›</div></div>
             <div class="tx-right"><div class="tx-amt pos">${inr(bal)}</div></div>
           </div>`;
         }).join("")}
@@ -576,13 +577,14 @@ function openPortfolioSplit() {
   const uRec = k.totalReceivable - rRec;
   const rCC = DATA.creditCards.filter(c => /rajeev/i.test(c.cols[0])).reduce((s,c)=>s+(Number(c.cols[5])||0),0);
   const uCC = k.totalCCUsed - rCC;
+  const extraFdGain = Math.max(0, (k.fdAccruedGains || 10910.85) - 10910.85);
   openModal(`
     <h3>Portfolio Split — Rajeev vs Ruchi</h3>
     <div class="detail-grid">
       <div class="detail-box"><div class="tx-sub">Rajeev Cash + Wallet</div><div class="tx-amt pos">${inr(rCash)}</div></div>
       <div class="detail-box"><div class="tx-sub">Ruchi Cash + Wallet</div><div class="tx-amt pos">${inr(uCash)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Rajeev FDs + PPF + iBricx</div><div class="tx-amt gold">${inr(450000 + 6330.14 + k.ppfTotal + k.iBricxTotal)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Ruchi FDs + Gains</div><div class="tx-amt gold">${inr(450000 + 4580.71)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev FDs + PPF + iBricx</div><div class="tx-amt gold">${inr(450000 + 6330.14 + (extraFdGain/2) + k.ppfTotal + k.iBricxTotal)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi FDs + Gains</div><div class="tx-amt gold">${inr(450000 + 4580.71 + (extraFdGain/2))}</div></div>
       <div class="detail-box"><div class="tx-sub">Rajeev Receivables / Payable</div><div class="tx-amt">${inr(rRec)} / <span class="neg">${inr(k.totalPayable)}</span></div></div>
       <div class="detail-box"><div class="tx-sub">Ruchi Receivables / CC Used</div><div class="tx-amt">${inr(uRec)} / <span class="neg">${inr(uCC)}</span></div></div>
     </div>
@@ -678,7 +680,7 @@ function openFDModal() {
     <div class="tx-sub" style="margin-bottom:10px">Accrues automatically at <b>₹${daily}/day</b> (Rajeev ₹4.5L + Ruchi ₹4.5L, 5Y tenure).</div>
     ${DATA.activeFDsList.map(x => {
       const f = x.cols;
-      return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(f[1])} • FD ${esc(f[0])}</div><div class="tx-sub">Opened ${esc(f[2])} • ${esc(f[5])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(f[3])}</div>${x.rowNumber?`<button class="mini-btn" style="color:#FCA5A5" onclick="deleteSheetRow('Savings & Investments',${x.rowNumber},'fd')">Delete</button>`:`<div class="tx-sub">${esc(f[4])}</div>`}</div></div>`;
+      return `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(f[1])} • FD ${esc(f[0])}</div><div class="tx-sub">Opened ${esc(fmtDt(f[2]))} • ${esc(f[5])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(f[3])}</div>${x.rowNumber?`<button class="mini-btn" style="color:#FCA5A5" onclick="deleteSheetRow('Savings & Investments',${x.rowNumber},'fd')">Delete</button>`:`<div class="tx-sub">${esc(f[4])}</div>`}</div></div>`;
     }).join("")}
     <div class="btn-row"><button class="btn btn-sec" onclick="openAddFD()">+ Add FD</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
   `);
