@@ -280,8 +280,8 @@ function render() {
         <div class="hero-top"><span class="hero-lbl">Net Worth (FY 26-27) ›</span><span class="badge">LIVE PORTFOLIO</span></div>
         <div class="hero-val">${inr(k.netWorth)}</div>
         <div class="hero-split">
-          <div><div class="hero-sub">Bank + Wallet Cash</div><div class="hero-num">${inr(k.liquidSavings)}</div></div>
-          <div><div class="hero-sub">FDs + PPF + iBricx</div><div class="hero-num gold">${inr(k.activeFDs + k.fdAccruedGains + k.ppfTotal + k.iBricxTotal)}</div></div>
+          <div style="cursor:pointer" onclick="event.stopPropagation();openCashSplitModal()"><div class="hero-sub">Bank + Wallet Cash ›</div><div class="hero-num">${inr(k.liquidSavings)}</div></div>
+          <div style="cursor:pointer" onclick="event.stopPropagation();openInvestmentsSplitModal()"><div class="hero-sub">FDs + PPF + iBricx ›</div><div class="hero-num gold">${inr(k.activeFDs + k.fdAccruedGains + k.ppfTotal + k.iBricxTotal)}</div></div>
         </div>
       </div>
 
@@ -289,7 +289,7 @@ function render() {
         <div class="kpi" onclick="openIncomeBreakdown()">
           <div class="lbl">FY 26-27 Income ›</div>
           <div class="val pos">${inr(k.totalIncome)}</div>
-          <div class="sub">Rajeev ${inr(k.rajeevIncome)} • Ruchi ${inr(k.ruchiIncome)}</div>
+          <div class="sub">Tap for Rajeev / Ruchi & Avg</div>
         </div>
         <div class="kpi" onclick="openExpenseBreakdown()">
           <div class="lbl">FY 26-27 Expenses ›</div>
@@ -301,10 +301,20 @@ function render() {
           <div class="val pos">${inr(k.activeFDs)}</div>
           <div class="sub">+${inr(k.fdAccruedGains)} live gain (8.25%)</div>
         </div>
-        <div class="kpi" onclick="openPPFModal()">
-          <div class="lbl">PPF (3962) & iBricx ›</div>
-          <div class="val">${inr(k.ppfTotal + k.iBricxTotal)}</div>
-          <div class="sub">PPF ~+${inr(ppfAnnualEst)}/yr • iBricx +${inr(iBricxGain)}</div>
+        <div class="kpi" onclick="openCashSplitModal()">
+          <div class="lbl">Bank & Wallet Cash ›</div>
+          <div class="val pos">${inr(k.liquidSavings)}</div>
+          <div class="sub">SBI, HDFC, IPPB & Amazon Pay</div>
+        </div>
+        <div class="kpi" onclick="openPPFOnlyModal()">
+          <div class="lbl">SBI PPF (3962) ›</div>
+          <div class="val">${inr(k.ppfTotal)}</div>
+          <div class="sub">7.1% p.a. • ~+${inr(ppfAnnualEst)}/yr</div>
+        </div>
+        <div class="kpi" onclick="openIBricxModal()">
+          <div class="lbl">iBricx Property ›</div>
+          <div class="val pos">${inr(k.iBricxTotal)}</div>
+          <div class="sub">+${inr(iBricxGain)} (+10.09% gain)</div>
         </div>
         <div class="kpi" onclick="document.querySelectorAll('.nav-btn')[3].click()">
           <div class="lbl">Receivables ›</div>
@@ -322,7 +332,7 @@ function render() {
         <div class="card-hdr"><h3>Monthly & LIC Commitments</h3><button class="mini-btn" onclick="openAddCommitment()">+ Add</button></div>
         ${DATA.commitments.map(c => {
           const r = c.cols;
-          return `<div class="tx-row clickable" onclick='openEditCommitment(${c.rowNumber||0}, ${JSON.stringify(r).replace(/'/g,"&#39;")})'><div class="tx-left"><div class="tx-title">${esc(r[1])} (${esc(r[0])})</div><div class="tx-sub">${esc(r[3])} • ${esc(r[4])} • Tap to edit/delete ›</div></div><div class="tx-right"><div class="tx-amt warn">${inr(r[2])}</div><div class="tx-sub">${esc(r[5])}</div></div></div>`;
+          return `<div class="tx-row clickable" onclick='openEditCommitment(${c.rowNumber||0}, ${JSON.stringify(r).replace(/'/g,"&#39;")}, "${esc(c.sheetName||'Commitments & LIC')}")'><div class="tx-left"><div class="tx-title">${esc(r[1])} (${esc(r[0])})</div><div class="tx-sub">${esc(r[3])} • ${esc(r[4])} • Tap to edit/delete ›</div></div><div class="tx-right"><div class="tx-amt warn">${inr(r[2])}</div><div class="tx-sub">${esc(r[5])}</div></div></div>`;
         }).join("")}
       </div>
     `;
@@ -371,21 +381,18 @@ function render() {
     el.innerHTML = ownerChips() + `
       <div class="card">
         <div class="card-hdr"><h3>Pending Verification (${items.length})</h3><span class="badge">Daily 7:45 PM</span></div>
-        ${items.length === 0 ? `<div class="tx-sub">All caught up! Old items archived for ITR. Any new SMS / CRED / UPI alert from today will appear here for your 7:45 PM confirmation.</div>` : items.map(x => {
+        ${items.length === 0 ? `<div class="tx-sub">All caught up! Any new SMS / CRED / UPI alert will appear here with auto-detected Account, Time & Category — tap to review & confirm.</div>` : items.map(x => {
           const c = x.cols;
           const g = smartGuess(c);
-          return `<div class="tx-row">
+          return `<div class="tx-row clickable" onclick='openConfirmModal(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>
             <div class="tx-left">
-              <div class="tx-title">${esc(c[1])} • ${esc(g.acctLabel || c[2])} (${esc(c[3])})</div>
-              <div class="tx-sub">${String(c[0]).slice(0,10)} • <span class="gold">${esc(g.category)}</span> • ${esc(g.actionLabel)}</div>
+              <div class="tx-title">${esc(c[1])} • ${esc(g.acctLabel || c[2])}</div>
+              <div class="tx-sub">${String(c[0]).slice(0,16)} • <span class="gold">${esc(g.category)}</span> • ${esc(g.actionLabel)}</div>
               <div class="tx-sub">${esc(c[6])}</div>
             </div>
             <div class="tx-right">
               <div class="tx-amt ${/credit/i.test(c[3])?'pos':'neg'}">${inr(c[4])}</div>
-              <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px">
-                <button class="mini-btn" style="background:rgba(16,185,129,0.18);color:#6EE7B7" onclick='quickSmartConfirm(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>✓ Confirm</button>
-                <button class="mini-btn" onclick='openConfirmModal(${x.rowNumber}, ${JSON.stringify(c).replace(/'/g,"&#39;")})'>Edit</button>
-              </div>
+              <div class="tx-sub">Tap to confirm ›</div>
             </div>
           </div>`;
         }).join("")}
@@ -515,17 +522,50 @@ function openMonthDetail(ym) {
 
 function openIncomeBreakdown() {
   const k = DATA.kpis;
+  const mos = 9; // Apr-Dec FY 26-27
   openModal(`
-    <h3>FY 26-27 Income Breakdown</h3>
+    <h3>FY 26-27 Income (Combined & Split)</h3>
     <div class="detail-grid">
-      <div class="detail-box"><div class="tx-sub">Rajeev Total</div><div class="tx-amt pos">${inr(k.rajeevIncome)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Ruchi Total</div><div class="tx-amt pos">${inr(k.ruchiIncome)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Deccan.ai</div><div class="tx-amt">${inr(k.deccanTotal)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Outlier + Scaler</div><div class="tx-amt">${inr((k.outlierTotal||0)+(k.scalerTotal||0))}</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev Total</div><div class="tx-amt pos">${inr(k.rajeevIncome)}</div><div class="tx-sub">Avg ${inr(k.rajeevIncome/mos)}/mo</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Total</div><div class="tx-amt pos">${inr(k.ruchiIncome)}</div><div class="tx-sub">Avg ${inr(k.ruchiIncome/mos)}/mo</div></div>
+      <div class="detail-box"><div class="tx-sub">Combined Monthly Avg</div><div class="tx-amt gold">${inr(k.totalIncome/mos)}/mo</div></div>
+      <div class="detail-box"><div class="tx-sub">Combined Total</div><div class="tx-amt pos">${inr(k.totalIncome)}</div></div>
     </div>
-    <div class="tx-sub" style="margin-bottom:10px">Combined FY 26-27 Income: <b class="pos">${inr(k.totalIncome)}</b></div>
+    <div class="tx-sub" style="margin-bottom:8px"><b>Sources:</b> Deccan ${inr(k.deccanTotal)} • Scaler ${inr(k.scalerTotal)} • Outlier ${inr(k.outlierTotal)}</div>
     <div class="btn-row"><button class="btn btn-sec" onclick="closeModal();LEDGER_VIEW='income';document.querySelectorAll('.nav-btn')[4].click()">View Ledger</button><button class="btn btn-pri" onclick="openQuickAdd('Income')">+ Add Income</button></div>
   `);
+}
+
+function openCashSplitModal() {
+  const banks = DATA.bankAccounts || [];
+  const wallets = (DATA.wallets || []).filter(w => /amazon/i.test(w.cols[1]));
+  openModal(`
+    <h3>Bank Accounts & Wallets (${inr(DATA.kpis.liquidSavings)})</h3>
+    ${banks.map(x => `<div class="tx-row clickable" onclick='openBankDetail(${x.rowNumber}, ${JSON.stringify(x.cols).replace(/'/g,"&#39;")})'><div class="tx-left"><div class="tx-title">${esc(x.cols[0])} • ${esc(x.cols[1])}</div><div class="tx-sub">${esc(x.cols[5])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(x.cols[3])}</div></div></div>`).join("")}
+    ${wallets.map(w => `<div class="tx-row clickable" onclick='openWalletDetail(${w.rowNumber}, ${JSON.stringify(w.cols).replace(/'/g,"&#39;")})'><div class="tx-left"><div class="tx-title">${esc(w.cols[0])} • ${esc(w.cols[1])}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(w.cols[2])}</div></div></div>`).join("")}
+    <div class="btn-row"><button class="btn btn-sec" onclick="closeModal();document.querySelectorAll('.nav-btn')[1].click()">Open Cards & Banks</button><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+  `);
+}
+
+function openInvestmentsSplitModal() {
+  const k = DATA.kpis;
+  openModal(`
+    <h3>Investments Breakdown</h3>
+    <div class="tx-row clickable" onclick="openFDModal()"><div class="tx-left"><div class="tx-title">Suryoday SFB FDs (10 FDs)</div><div class="tx-sub">8.25% p.a. • Live Gain +${inr(k.fdAccruedGains)}</div></div><div class="tx-right"><div class="tx-amt pos">${inr(k.activeFDs + k.fdAccruedGains)}</div></div></div>
+    <div class="tx-row clickable" onclick="openPPFOnlyModal()"><div class="tx-left"><div class="tx-title">SBI PPF Account (3962) — Rajeev</div><div class="tx-sub">7.1% p.a. • ₹2,000/mo on 5th</div></div><div class="tx-right"><div class="tx-amt pos">${inr(k.ppfTotal)}</div></div></div>
+    <div class="tx-row clickable" onclick="openIBricxModal()"><div class="tx-left"><div class="tx-title">iBricx Fractional Property — Rajeev</div><div class="tx-sub">Invested ₹10,800 (+10.09%)</div></div><div class="tx-right"><div class="tx-amt pos">${inr(k.iBricxTotal)}</div></div></div>
+    <div class="btn-row"><button class="btn btn-pri" onclick="closeModal()">Close</button></div>
+  `);
+}
+
+function openPPFOnlyModal() {
+  const k = DATA.kpis;
+  openModal(`<h3>SBI PPF (3962) — Rajeev</h3><div class="tx-sub" style="margin-bottom:10px">Rate: <b>7.1% p.a.</b> • Est. Annual Interest: <b>+${inr(Math.round(k.ppfTotal*0.071))}/yr</b> • Auto-SIP: ₹2,000 on 5th from SBI 1743.</div><div class="fld"><label>Current PPF Balance (INR)</label><input id="edPpfOnly" type="number" step="0.01" value="${k.ppfTotal}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateInvestment',ppf:document.getElementById('edPpfOnly').value})">Save PPF</button></div>`);
+}
+
+function openIBricxModal() {
+  const k = DATA.kpis;
+  openModal(`<h3>iBricx Fractional Property — Rajeev</h3><div class="tx-sub" style="margin-bottom:10px">Invested: <b>₹10,800</b> • Gain: <b class="pos">+${inr(k.iBricxTotal - 10800)} (+10.09%)</b></div><div class="fld"><label>Current iBricx Value (INR)</label><input id="edIbrOnly" type="number" step="0.01" value="${k.iBricxTotal}" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Close</button><button class="btn btn-pri" onclick="postApi({action:'updateInvestment',iBricx:document.getElementById('edIbrOnly').value})">Save iBricx</button></div>`);
 }
 
 function openPortfolioSplit() {
@@ -609,17 +649,19 @@ function openAddDueParty() {
 
 function openExpenseBreakdown() {
   const k = DATA.kpis;
-  const rows = (DATA.expensesSummary || []).filter(r => r[0] && Number(r[5]) > 0 && !/total|grand/i.test(String(r[0]))).slice(0, 10);
-  const rExp = (DATA.recentExpenses || []).filter(x => /rajeev/i.test(x.cols[1])).reduce((s,x)=>s+(Number(x.cols[4])||0),0);
-  const uExp = (DATA.recentExpenses || []).filter(x => /ruchi/i.test(x.cols[1])).reduce((s,x)=>s+(Number(x.cols[4])||0),0);
+  const mos = 9;
+  const rows = (DATA.expensesSummary || []).filter(r => r[0] && Number(r[5]) > 0 && !/total|grand|section/i.test(String(r[0] + " " + r[1]))).slice(0, 10);
+  const rExp = Number(k.rajeevExpenses) || (DATA.recentExpenses || []).filter(x => /rajeev/i.test(x.cols[1])).reduce((s,x)=>s+(Number(x.cols[4])||0),0);
+  const uExp = Number(k.ruchiExpenses) || (DATA.recentExpenses || []).filter(x => /ruchi/i.test(x.cols[1])).reduce((s,x)=>s+(Number(x.cols[4])||0),0);
   openModal(`
-    <h3>FY 26-27 Expense Breakdown</h3>
+    <h3>FY 26-27 Expenses (Combined & Split)</h3>
     <div class="detail-grid">
-      <div class="detail-box"><div class="tx-sub">Rajeev (Recent)</div><div class="tx-amt neg">${inr(rExp)}</div></div>
-      <div class="detail-box"><div class="tx-sub">Ruchi (Recent)</div><div class="tx-amt neg">${inr(uExp)}</div></div>
+      <div class="detail-box"><div class="tx-sub">Rajeev Total</div><div class="tx-amt neg">${inr(rExp)}</div><div class="tx-sub">Avg ${inr(rExp/mos)}/mo</div></div>
+      <div class="detail-box"><div class="tx-sub">Ruchi Total</div><div class="tx-amt neg">${inr(uExp)}</div><div class="tx-sub">Avg ${inr(uExp/mos)}/mo</div></div>
+      <div class="detail-box"><div class="tx-sub">Combined Monthly Avg</div><div class="tx-amt warn">${inr(k.totalExpenses/mos)}/mo</div></div>
+      <div class="detail-box"><div class="tx-sub">Combined Total</div><div class="tx-amt neg">${inr(k.totalExpenses)}</div></div>
     </div>
-    <div class="tx-sub" style="margin-bottom:10px">Combined True Expenses: <b class="neg">${inr(k.totalExpenses)}</b></div>
-    ${rows.map(r => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[0])}</div></div><div class="tx-right"><div class="tx-amt neg">${inr(r[5])}</div></div></div>`).join("")}
+    ${rows.map(r => `<div class="tx-row"><div class="tx-left"><div class="tx-title">${esc(r[1]||r[0])}</div></div><div class="tx-right"><div class="tx-amt neg">${inr(r[5])}</div></div></div>`).join("")}
     <div class="btn-row"><button class="btn btn-sec" onclick="closeModal();LEDGER_VIEW='expenses';document.querySelectorAll('.nav-btn')[4].click()">View Ledger</button><button class="btn btn-pri" onclick="openQuickAdd('Expense')">+ Add Expense</button></div>
   `);
 }
@@ -701,9 +743,10 @@ function openAddWallet() {
   openModal(`<h3>Add Wallet</h3><div class="fld"><label>Owner</label><select id="awPer"><option>Rajeev</option><option>Ruchi</option></select></div><div class="fld"><label>Wallet Name</label><input id="awName" placeholder="e.g. Paytm / PhonePe / Amazon Pay" /></div><div class="fld"><label>Balance (INR)</label><input id="awBal" type="number" step="0.01" value="0" /></div><div class="fld"><label>Notes</label><input id="awNt" value="Active Wallet" /></div><div class="btn-row"><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'addWallet',person:document.getElementById('awPer').value,name:document.getElementById('awName').value,balance:document.getElementById('awBal').value,notes:document.getElementById('awNt').value})">Save Wallet</button></div>`);
 }
 
-function openEditCommitment(rowNumber, r) {
+function openEditCommitment(rowNumber, r, sheetName) {
   if (!rowNumber) { toast("Update Code.gs on Apps Script to edit/delete"); return; }
-  openModal(`<h3>Edit ${esc(r[1])}</h3><div class="fld"><label>Name</label><input id="ecName" value="${esc(r[1])}" /></div><div class="fld"><label>Amount (INR)</label><input id="ecAmt" type="number" step="0.01" value="${r[2]}" /></div><div class="fld"><label>Due Day / Date</label><input id="ecDay" value="${esc(r[3])}" /></div><div class="fld"><label>Frequency / Progress</label><input id="ecFreq" value="${esc(r[4])}" /></div><div class="fld"><label>Type</label><input id="ecType" value="${esc(r[5])}" /></div><div class="fld"><label>Notes</label><input id="ecNt" value="${esc(r[6])}" /></div><div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('Credit Cards & EMIs',${rowNumber},'')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCommitment',rowNumber:${rowNumber},name:document.getElementById('ecName').value,amount:document.getElementById('ecAmt').value,dueDay:document.getElementById('ecDay').value,frequency:document.getElementById('ecFreq').value,type:document.getElementById('ecType').value,notes:document.getElementById('ecNt').value})">Save</button></div>`);
+  const sn = sheetName || "Commitments & LIC";
+  openModal(`<h3>Edit ${esc(r[1])}</h3><div class="fld"><label>Name</label><input id="ecName" value="${esc(r[1])}" /></div><div class="fld"><label>Amount (INR)</label><input id="ecAmt" type="number" step="0.01" value="${r[2]}" /></div><div class="fld"><label>Due Day / Date</label><input id="ecDay" value="${esc(r[3])}" /></div><div class="fld"><label>Frequency / Progress</label><input id="ecFreq" value="${esc(r[4])}" /></div><div class="fld"><label>Type</label><input id="ecType" value="${esc(r[5])}" /></div><div class="fld"><label>Notes</label><input id="ecNt" value="${esc(r[6])}" /></div><div class="btn-row"><button class="btn btn-del" onclick="deleteSheetRow('${esc(sn)}',${rowNumber},'')">Delete</button><button class="btn btn-sec" onclick="closeModal()">Cancel</button><button class="btn btn-pri" onclick="postApi({action:'updateCommitment',sheetName:'${esc(sn)}',rowNumber:${rowNumber},name:document.getElementById('ecName').value,amount:document.getElementById('ecAmt').value,dueDay:document.getElementById('ecDay').value,frequency:document.getElementById('ecFreq').value,type:document.getElementById('ecType').value,notes:document.getElementById('ecNt').value})">Save</button></div>`);
 }
 
 function deleteSheetRow(sheetName, rowNumber, kind) {

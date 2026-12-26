@@ -27,7 +27,7 @@ function doGet(e) {
     const expAll = exp.getRange(1, 1, expLast, 6).getValues();
     const expSummaryRows = exp.getRange(5, 1, Math.max(1, expLast - 4), 6).getValues();
 
-    let trueExpenses = null, sumTrue = 0, currentSection = "";
+    let trueExpenses = null, sumTrue = 0, rajExp = 0, rucExp = 0, currentSection = "";
     for (let i = 0; i < expAll.length; i++) {
       const colA = String(expAll[i][0] || "").trim();
       const colB = String(expAll[i][1] || "").trim();
@@ -37,10 +37,21 @@ function doGet(e) {
       if (/section\s*a|true\s*(business\s*&\s*personal\s*)?expenses/i.test(label) && valF === 0) { currentSection = "A"; continue; }
       if (/section\s*[bcd]/i.test(label) && valF === 0) { currentSection = "OTHER"; continue; }
       if (/^(total|subtotal)/i.test(colA) || /^(total|subtotal)/i.test(colB) || /section\s*[abcd]\s*total/i.test(label)) {
-        if (/true\s*exp|section\s*a/i.test(label) && valF > 0) { trueExpenses = valF; break; }
+        if (/true\s*exp|section\s*a/i.test(label) && valF > 0) {
+          trueExpenses = valF;
+          if (!rajExp && !rucExp) {
+            rajExp = (Number(expAll[i][2]) || 0) + (Number(expAll[i][3]) || 0);
+            rucExp = Number(expAll[i][4]) || 0;
+          }
+          break;
+        }
         continue;
       }
-      if (i >= 4 && valF > 0 && currentSection === "A") sumTrue += valF;
+      if (i >= 4 && valF > 0 && currentSection === "A") {
+        sumTrue += valF;
+        rajExp += (Number(expAll[i][2]) || 0) + (Number(expAll[i][3]) || 0);
+        rucExp += Number(expAll[i][4]) || 0;
+      }
     }
 
     let recentExpenses = [];
@@ -96,7 +107,12 @@ function doGet(e) {
     const ccSections = parseCCSections(ccSheet);
     const creditCards = ccSections.cards;
     const wallets = ccSections.wallets;
-    const commitments = ccSections.commitments;
+    const comSheet = ss.getSheetByName("Commitments & LIC");
+    let commitments = ccSections.commitments;
+    if (comSheet && comSheet.getLastRow() >= 3) {
+      commitments = comSheet.getRange(3, 1, comSheet.getLastRow() - 2, 7).getValues()
+        .map((r, i) => ({ rowNumber: 3 + i, sheetName: "Commitments & LIC", cols: r })).filter(x => x.cols[0]);
+    }
     const activeLenDen = ccSections.dues;
 
     const walletCash = wallets.filter(w => /amazon/i.test(String(w.cols[1]))).reduce((s, w) => s + (Number(w.cols[2]) || 0), 0);
@@ -134,6 +150,8 @@ function doGet(e) {
         outlierTotal: Number(earn.getRange("C4").getValue()) || 0,
         scalerTotal: Number(earn.getRange("E4").getValue()) || 0,
         totalExpenses: finalTrueExpenses,
+        rajeevExpenses: rajExp,
+        ruchiExpenses: rucExp,
         netSurplus: totalIncome - finalTrueExpenses,
         liquidSavings: totalLiquidCash,
         activeFDs: totalFDs,
@@ -271,9 +289,14 @@ function doPost(e) {
   }
 
   if (action === "addCommitment") {
-    const cc = ss.getSheetByName("Credit Cards & EMIs");
-    const sec = parseCCSections(cc);
-    insertRowInSection(cc, sec.comEnd, [body.person || "Rajeev", body.name, Number(body.amount) || 0, body.dueDay || "Yearly", body.frequency || "Recurring", body.type || "Insurance / LIC", body.notes || "Added via App"]);
+    const comSh = ss.getSheetByName("Commitments & LIC");
+    if (comSh) {
+      comSh.appendRow([body.person || "Rajeev", body.name, Number(body.amount) || 0, body.dueDay || "Yearly", body.frequency || "Recurring", body.type || "Insurance / LIC", body.notes || "Added via App"]);
+    } else {
+      const cc = ss.getSheetByName("Credit Cards & EMIs");
+      const sec = parseCCSections(cc);
+      insertRowInSection(cc, sec.comEnd, [body.person || "Rajeev", body.name, Number(body.amount) || 0, body.dueDay || "Yearly", body.frequency || "Recurring", body.type || "Insurance / LIC", body.notes || "Added via App"]);
+    }
     return jsonOut({ ok: true });
   }
 
@@ -294,7 +317,7 @@ function doPost(e) {
   }
 
   if (action === "updateCommitment") {
-    const cc = ss.getSheetByName("Credit Cards & EMIs");
+    const cc = ss.getSheetByName(body.sheetName || "Commitments & LIC") || ss.getSheetByName("Credit Cards & EMIs");
     const r = Number(body.rowNumber);
     if (body.name !== undefined) cc.getRange(r, 2).setValue(body.name);
     if (body.amount !== undefined) cc.getRange(r, 3).setValue(Number(body.amount));
@@ -306,7 +329,7 @@ function doPost(e) {
   }
 
   if (action === "deleteRow") {
-    const allowed = ["Credit Cards & EMIs", "Savings & Investments", "Earnings (FY 26-27)", "Backend: Master Expenses (FY 26-27)", "Personal Len-Den"];
+    const allowed = ["Commitments & LIC", "Credit Cards & EMIs", "Savings & Investments", "Earnings (FY 26-27)", "Backend: Master Expenses (FY 26-27)", "Personal Len-Den"];
     if (allowed.indexOf(body.sheetName) === -1) return jsonOut({ ok: false, error: "Invalid sheet" });
     const sh = ss.getSheetByName(body.sheetName);
     const r = Number(body.rowNumber);
@@ -457,7 +480,8 @@ function ingestToPendingOnly(ss, person, source, text) {
   if (!amt) return jsonOut({ ok: true, skipped: "No amount" });
 
   const meta = smartDetectMeta(text, person, source);
-  const today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  const nowIst = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm");
+  const today = nowIst.slice(0, 10);
 
   const sh = ss.getSheetByName("Needs Confirmation");
   const lastRow = sh.getLastRow();
@@ -467,7 +491,7 @@ function ingestToPendingOnly(ss, person, source, text) {
       return jsonOut({ ok: true, skipped: "Duplicate" });
     }
   }
-  sh.appendRow([today, person, meta.accountHint, meta.typeLabel, amt, meta.category + " [" + meta.targetType + "]", text.slice(0, 160), meta.merchant, "Pending"]);
+  sh.appendRow([nowIst, person, meta.accountHint, meta.typeLabel, amt, meta.category + " [" + meta.targetType + "]", text.slice(0, 160), meta.merchant, "Pending"]);
   return jsonOut({ ok: true, pending: true, captured: amt, type: meta.typeLabel, detected: meta });
 }
 
@@ -492,6 +516,13 @@ function handleConfirmAndApply(ss, body) {
     const isRuchi = /ruchi/i.test(person);
     const expM = ss.getSheetByName(isRuchi ? "Backend: Ruchi HDFC (FY 26-27)" : "Backend: Rajeev SBI (FY 26-27)");
     if (expM) expM.appendRow([dt, dt.slice(0, 7), person, body.accountLabel || (isRuchi ? "HDFC Bank" : "SBI"), "", "Debit", "Personal Expense", body.category || "Personal Expense", body.counterparty || remarks, remarks, 0, amt, ""]);
+  } else if (targetType === "PPF / FD Transfer") {
+    if (/ppf/i.test(remarks + " " + String(body.category || ""))) {
+      const sav = ss.getSheetByName("Savings & Investments");
+      const curPpf = Number(sav.getRange("D8").getValue()) || 0;
+      sav.getRange("B8").setValue(curPpf + amt);
+      sav.getRange("D8").setValue(curPpf + amt);
+    }
   } else if (targetType === "Len-Den Received" || targetType === "Len-Den Given") {
     const ld = ss.getSheetByName("Personal Len-Den");
     const isRec = targetType === "Len-Den Received";
