@@ -284,7 +284,8 @@ function doPost(e) {
     const cc = ss.getSheetByName("Credit Cards & EMIs");
     const sec = parseCCSections(cc);
     const lim = Number(body.limit) || 0, avail = Number(body.available !== undefined ? body.available : lim), due = Number(body.due) || 0;
-    insertRowInSection(cc, sec.cardsEnd, [body.person || "Rajeev", body.bank, body.last4 || "0000", lim, avail, Math.max(0, lim - avail), due, body.notes || "Added via App"]);
+    const newRow = sec.cardsEnd + 1;
+    insertRowInSection(cc, sec.cardsEnd, [body.person || "Rajeev", body.bank, body.last4 || "0000", lim, avail, `=MAX(0,D${newRow}-E${newRow})`, due, body.notes || "Added via App"]);
     return jsonOut({ ok: true });
   }
 
@@ -304,7 +305,8 @@ function doPost(e) {
     const cc = ss.getSheetByName("Credit Cards & EMIs");
     const sec = parseCCSections(cc);
     const tot = Number(body.total) || 0;
-    insertRowInSection(cc, sec.duesEnd, [body.counterparty, body.person || "Rajeev", body.direction || "To Receive (Asset)", tot, 0, tot, body.notes || "Added via App"]);
+    const newRow = sec.duesEnd + 1;
+    insertRowInSection(cc, sec.duesEnd, [body.counterparty, body.person || "Rajeev", body.direction || "To Receive (Asset)", tot, 0, `=MAX(0,D${newRow}-E${newRow})`, body.notes || "Added via App"]);
     return jsonOut({ ok: true });
   }
 
@@ -365,7 +367,11 @@ function doPost(e) {
     const r = Number(body.rowNumber);
     if (body.limit !== undefined) cc.getRange(r, 4).setValue(Number(body.limit));
     if (body.available !== undefined) cc.getRange(r, 5).setValue(Number(body.available));
-    if (body.utilized !== undefined) cc.getRange(r, 6).setValue(Number(body.utilized));
+    else if (body.utilized !== undefined) {
+      const lim = Number(cc.getRange(r, 4).getValue()) || 0;
+      cc.getRange(r, 5).setValue(Math.max(0, lim - Number(body.utilized)));
+    }
+    cc.getRange(r, 6).setFormula(`=MAX(0,D${r}-E${r})`);
     if (body.due !== undefined) cc.getRange(r, 7).setValue(Number(body.due));
     if (body.notes !== undefined) cc.getRange(r, 8).setValue(body.notes);
     return jsonOut({ ok: true });
@@ -376,12 +382,11 @@ function doPost(e) {
     const r = Number(body.rowNumber);
     const total = Number(body.total !== undefined ? body.total : cc.getRange(r, 4).getValue());
     const paid = Number(body.paid !== undefined ? body.paid : cc.getRange(r, 5).getValue());
-    const net = Math.max(0, total - paid);
     cc.getRange(r, 4).setValue(total);
     cc.getRange(r, 5).setValue(paid);
-    cc.getRange(r, 6).setValue(net);
+    cc.getRange(r, 6).setFormula(`=MAX(0,D${r}-E${r})`);
     if (body.notes !== undefined) cc.getRange(r, 7).setValue(body.notes);
-    return jsonOut({ ok: true, netPending: net });
+    return jsonOut({ ok: true, netPending: Math.max(0, total - paid) });
   }
 
   if (action === "addEarning") {
@@ -569,16 +574,12 @@ function handleConfirmAndApply(ss, body) {
 }
 
 function recalcLiquidSummary(sav) {
-  const banks = parseSavSections(sav).banks;
-  let raj = 0, ruc = 0;
-  banks.forEach(b => {
-    const val = Number(String(b.cols[3]).replace(/[^\d.-]/g, "")) || 0;
-    if (/rajeev/i.test(String(b.cols[0]))) raj += val;
-    else ruc += val;
-  });
-  sav.getRange("B6").setValue(raj);
-  sav.getRange("C6").setValue(ruc);
-  sav.getRange("D6").setValue(raj + ruc);
+  const sec = parseSavSections(sav);
+  const bStart = sec.banks.length ? sec.banks[0].rowNumber : 16;
+  const bEnd = sec.banksEnd || 20;
+  sav.getRange("B6").setFormula(`=SUMIF(A${bStart}:A${bEnd},"Rajeev",D${bStart}:D${bEnd})`);
+  sav.getRange("C6").setFormula(`=SUMIF(A${bStart}:A${bEnd},"Ruchi",D${bStart}:D${bEnd})`);
+  sav.getRange("D6").setFormula("=B6+C6");
 }
 
 function jsonOut(obj) {
